@@ -187,10 +187,12 @@ def circular(
                 or len(set(route[:-1])) != len(route) - 1
             ):
                 continue
-            if window is not None and utc(path["last_timestamp_utc"]) - utc(
-                path["first_timestamp_utc"]
-            ) >= timedelta(seconds=window):
-                continue
+            if window is not None:
+                elapsed = utc(path["last_timestamp_utc"]) - utc(
+                    path["first_timestamp_utc"]
+                )
+                if elapsed.days * 86400 + elapsed.seconds >= window:
+                    continue
             canonical = min(
                 tuple(hashes[index:] + hashes[:index]) for index in range(len(hashes))
             )
@@ -255,7 +257,7 @@ def reactivation(graph, *, inactive_seconds, addresses=None, max_results=1000):
         if prior is None:
             continue
         gap = utc(row["timestamp_utc"]) - utc(prior["timestamp_utc"])
-        if gap < timedelta(seconds=minimum):
+        if gap.days * 86400 + gap.seconds < minimum:
             continue
         if len(events) >= limit:
             reasons.add("max_results")

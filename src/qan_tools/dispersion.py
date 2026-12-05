@@ -144,12 +144,13 @@ def analyze(
     accepted_until = {}
     for index, event in enumerate(events):
         focal = event["focal_address"]
+        signature = focal, tuple(event["counterparties"])
         if utc(event["window_start_utc"]) < accepted_until.get(
-            focal, utc(event["window_start_utc"])
+            signature, utc(event["window_start_utc"])
         ):
             continue
-        accepted_until[focal] = utc(event["window_end_utc"])
-        signatures[(focal, tuple(event["counterparties"]))].append(index)
+        accepted_until[signature] = utc(event["window_end_utc"])
+        signatures[signature].append(index)
     repeated = [
         {
             "focal_address": focal,

@@ -21,6 +21,7 @@ class RelationshipTests(unittest.TestCase):
         self.assertEqual(report["paths"][0]["addresses"], [A, C])
         self.assertFalse(paths(graph, C, A, shortest=True)["found"])
         self.assertTrue(paths(graph, A, A, shortest=True)["found"])
+        self.assertEqual(paths(graph, A, A)["nodes"][0]["address"], A)
 
     def test_chronological_shortest_differs_from_static_path(self):
         graph = build(dataset([tx(1, B, C), tx(2, A, B)]))
@@ -83,6 +84,8 @@ class RelationshipTests(unittest.TestCase):
         self.assertEqual(
             sum(bucket["transaction_count"] for bucket in report["time_buckets"]), 2
         )
+        with self.assertRaises(QanError):
+            frequency(graph, bucket_seconds=2**100)
 
     def test_limits_and_source_coverage_remain_visible(self):
         graph = build(dataset([tx(1, A, B), tx(2, B, C)], complete=False))

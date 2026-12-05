@@ -14,7 +14,7 @@ import networkx as nx
 from qan_tools.cli import main
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
-from qan_tools.graph import build
+from qan_tools.graph import build, select
 from qan_tools.graph_io import (
     read_graph,
     read_json,
@@ -148,6 +148,7 @@ class GraphExportTests(unittest.TestCase):
             path = Path(directory) / "trace.json"
             path.write_text(json.dumps(report), encoding="utf-8")
             self.assertEqual(read_graph(path).nodes[0]["address"], A)
+            self.assertEqual(select(read_graph(path)).nodes[0]["address"], A)
 
     def test_csv_quotes_labels_and_preserves_nulls(self):
         graph = build(

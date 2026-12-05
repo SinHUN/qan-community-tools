@@ -378,7 +378,20 @@ def select(
             "exclude": sorted(excluded),
         }
     )
-    nodes = tuple(node for node in graph.nodes if node["address"] in active)
+    unrestricted = not any(
+        (
+            low is not None,
+            high is not None,
+            start is not None,
+            end is not None,
+            minimum,
+            status != "any",
+            excluded,
+        )
+    )
+    nodes = tuple(
+        node for node in graph.nodes if unrestricted or node["address"] in active
+    )
     metadata.update(
         node_count=len(nodes),
         transaction_count=len(rows),

@@ -47,7 +47,7 @@ def paths(
             graph, "paths", parameters, rows=[], paths=[], found=False
         )
     if source == target:
-        return analysis_report(
+        report = analysis_report(
             graph,
             "paths",
             parameters,
@@ -55,6 +55,9 @@ def paths(
             paths=[{"addresses": [source], "transaction_hashes": [], "depth": 0}],
             found=True,
         )
+        report["nodes"] = [node for node in graph.nodes if node["address"] == source]
+        report["metadata"]["node_count"] = 1
+        return report
     if shortest and not chronological:
         network = graph.to_networkx(aggregated=True)
         try:
@@ -255,13 +258,17 @@ def frequency(graph, *, focus=None, direction="both", bucket_seconds=None):
             buckets[seconds // bucket_seconds * bucket_seconds].append(row)
     series = []
     for start, items in sorted(buckets.items()):
-        low = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(seconds=start)
+        try:
+            low = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(seconds=start)
+            high = low + timedelta(seconds=bucket_seconds)
+        except OverflowError as exc:
+            raise QanError(
+                "Relationship bucket exceeds the supported UTC range"
+            ) from exc
         series.append(
             {
                 "from_utc": low.isoformat().replace("+00:00", "Z"),
-                "to_utc": (low + timedelta(seconds=bucket_seconds))
-                .isoformat()
-                .replace("+00:00", "Z"),
+                "to_utc": high.isoformat().replace("+00:00", "Z"),
                 **statistics(items),
             }
         )

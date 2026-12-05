@@ -65,6 +65,23 @@ class DispersionTests(unittest.TestCase):
         report = analyze(graph, window_seconds=180, min_counterparties=2)
         self.assertEqual(report["repeated_patterns"][0]["count"], 2)
 
+    def test_interleaved_counterparty_sets_have_independent_repeat_windows(self):
+        graph = build(
+            dataset(
+                [
+                    tx(index, A, recipient)
+                    for index, recipient in enumerate([B, C, D, B, C, D], 1)
+                ]
+            )
+        )
+        report = analyze(graph, window_seconds=120, min_counterparties=2)
+        repeated = {
+            tuple(pattern["counterparties"]): pattern["count"]
+            for pattern in report["repeated_patterns"]
+        }
+        self.assertEqual(repeated[(B, C)], 2)
+        self.assertEqual(repeated[(C, D)], 2)
+
     def test_result_and_window_limits_are_visible(self):
         graph = build(dataset([tx(1, A, B), tx(2, A, C), tx(3, D, B), tx(4, D, C)]))
         report = analyze(graph, window_seconds=300, min_counterparties=2, max_results=1)
