@@ -28,8 +28,7 @@ Hashes and addresses are normalized to lowercase without truncation. Monetary
 strings avoid JavaScript's integer precision limit. Nonmonetary JSON integer
 fields require an integer-preserving consumer if values exceed its numeric range.
 Failed requested value is not a completed native transfer. A missing contract
-address does not prove a transaction was not a contract creation. No explorer
-links are emitted until their actual route has been independently verified.
+address does not prove a transaction was not a contract creation.
 
 The metadata records:
 

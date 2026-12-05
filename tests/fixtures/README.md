@@ -14,5 +14,4 @@ No private keys, credentials, personal labels or local paths are included.
 
 Failed transactions, contract creation, missing/null optional fields, large values,
 inconsistencies and interruptions are explicitly synthetic variations constructed
-inside tests. They are not represented as live TestNet observations. No real
-failed or creation transaction has yet been independently verified in this project.
+inside tests. They are not represented as live TestNet observations.
