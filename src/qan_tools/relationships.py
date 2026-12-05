@@ -110,6 +110,8 @@ def paths(
         max_states=max_states,
         chronological=chronological,
         simple_paths=True,
+        target_address=target,
+        stop_at_target=shortest,
     )
     found = [path for path in explored["paths"] if path["addresses"][-1] == target]
     if shortest and found:

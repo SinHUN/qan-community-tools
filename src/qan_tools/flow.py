@@ -35,6 +35,8 @@ def trace(
     exclude=(),
     chronological=True,
     simple_paths=False,
+    target_address=None,
+    stop_at_target=False,
 ):
     """Explore time-ordered walks without assigning ownership of commingled funds.
 
@@ -52,6 +54,7 @@ def trace(
     path_limit = positive(max_paths, "max_paths")
     state_limit = positive(max_states, "max_states")
     excluded = {address(value) for value in exclude}
+    target_address = None if target_address is None else address(target_address)
     view = select(
         graph,
         from_block=from_block,
@@ -166,6 +169,9 @@ def trace(
             addresses.add(other)
             discovered[key] = row
             paths.append(path_record(mode, next_route, next_hashes))
+            if stop_at_target and other == target_address:
+                queue.clear()
+                break
             queue.append((mode, other, row, next_route, next_hashes))
     rows = tuple(
         row for row in view.transactions if row["transaction_hash"] in discovered
@@ -199,6 +205,8 @@ def trace(
             "max_states": state_limit,
             "chronological": chronological,
             "simple_paths": simple_paths,
+            "target_address": target_address,
+            "stop_at_target": stop_at_target,
         },
     )
     return {

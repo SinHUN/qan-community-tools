@@ -89,3 +89,14 @@ class RelationshipTests(unittest.TestCase):
         report = paths(graph, A, C, max_paths=1)
         self.assertFalse(report["metadata"]["search_complete"])
         self.assertFalse(report["metadata"]["dataset"]["complete"])
+
+    def test_temporal_shortest_stops_after_first_breadth_first_match(self):
+        graph = build(
+            dataset([tx(1, A, B), tx(2, B, C), tx(3, C, D), tx(4, D, E), tx(5, E, A)])
+        )
+        report = paths(
+            graph, A, C, shortest=True, chronological=True, max_paths=2, max_depth=5
+        )
+        self.assertTrue(report["found"])
+        self.assertTrue(report["metadata"]["search_complete"])
+        self.assertEqual(report["paths"][0]["addresses"], [A, B, C])
