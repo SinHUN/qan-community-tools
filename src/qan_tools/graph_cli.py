@@ -78,7 +78,11 @@ def register(commands):
     )
     input_arguments(command)
     selection_arguments(command)
-    command.add_argument("--format", choices=["json", "graphml", "csv"], default="json")
+    command.add_argument(
+        "--format", choices=["json", "graphml", "csv", "html"], default="json"
+    )
+    command.add_argument("--html-node-limit", type=int, default=2000)
+    command.add_argument("--html-transaction-limit", type=int, default=10000)
     command.add_argument(
         "--aggregate",
         action="store_true",
@@ -326,7 +330,18 @@ def export_graph(args, graph, protected):
             lambda stream: json.dump(metadata, stream, indent=2, allow_nan=False),
         )
     else:
-        writer = write_graphml if args.format == "graphml" else write_graph_json
+        if args.format == "html":
+            from functools import partial
+
+            from qan_tools.graph_html import write_html
+
+            writer = partial(
+                write_html,
+                max_nodes=args.html_node_limit,
+                max_transactions=args.html_transaction_limit,
+            )
+        else:
+            writer = write_graphml if args.format == "graphml" else write_graph_json
         if args.output == "-":
             writer(graph, sys.stdout, aggregated=args.aggregate)
         else:

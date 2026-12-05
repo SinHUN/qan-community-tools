@@ -102,6 +102,8 @@ null attribute names. Original coverage is in the graph's `metadata_json`, and
 unresolved transactions in `unresolved_transactions_json`. No transaction is
 silently lost when an XML graph cannot represent a missing destination.
 
+For interactive, self-contained investigation artifacts, see [local HTML graphs](html.md).
+
 ## Address relationships
 
 | CLI action / Python function | Definition |

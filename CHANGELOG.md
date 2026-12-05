@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Export self-contained interactive HTML graphs with exact amount/UTC filters,
+  directed edges, search, labels, transaction details and offline operation.
+
 - Add analyst-reference exposure reports with direct/multihop relationships,
   chronological direction, shared-transaction deduplication and global budgets.
 

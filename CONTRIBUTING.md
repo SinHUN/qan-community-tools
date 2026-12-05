@@ -27,3 +27,11 @@ Tests run offline by default. To run the bounded TestNet test, set
 - Exclude credentials, local caches, generated exports and internal notes.
 
 Contributions are licensed under [MIT](LICENSE).
+
+## Optional browser checks
+
+HTML export requires no Node.js runtime. Its browser checks use a separately
+installed Playwright package and a local Chrome/Chromium executable. Set
+`PLAYWRIGHT_MODULE` to that package's absolute path and `BROWSER_EXECUTABLE` to
+the browser, then run `node tests/browser_graph.mjs path/to/graph.html`.
+Keep local browser dependencies and generated artifacts under ignored `.qan-tools/`.
