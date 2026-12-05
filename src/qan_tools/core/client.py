@@ -5,12 +5,17 @@ import math
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from qan_tools.core.errors import QanError
+from qan_tools.core.errors import QanError, RetryLaterError
 from qan_tools.core.network import TESTNET
+
+
+class _UnavailableResponse(Exception):
+    """A documented response field is temporarily null."""
 
 
 class Client:
@@ -64,7 +69,7 @@ class Client:
         self.timeout, self.retries, self.interval = timeout, retries, interval
         self._opener, self._sleep = opener, sleep
 
-    def _get(self, path):
+    def _get(self, path, *, expected=None):
         request = Request(
             self.base_url + path,
             headers={
@@ -83,12 +88,20 @@ class Client:
                     or "error" in result
                 ):
                     raise QanError("API returned an error or non-object response")
+                if expected:
+                    field, kind = expected
+                    if field not in result:
+                        raise QanError(f"API response is missing {field} at {path}")
+                    if result[field] is None:
+                        raise _UnavailableResponse(field)
+                    if not isinstance(result[field], kind):
+                        raise QanError(f"API returned invalid {field} at {path}")
                 return result
             except HTTPError as exc:
                 code = exc.code
                 retry_after = exc.headers.get("Retry-After") if exc.headers else None
                 exc.close()
-                if code not in {429, 500, 502, 503, 504} or attempt == self.retries:
+                if code not in {429, 500, 502, 503, 504}:
                     raise QanError(f"API HTTP {code} at {path}") from exc
                 delay = 2**attempt
                 if retry_after:
@@ -103,12 +116,28 @@ class Client:
                         except (TypeError, ValueError, OverflowError):
                             pass
                 if delay > 60:
-                    raise QanError(
+                    raise RetryLaterError(
                         "Server requests a retry after more than 60 seconds; try later"
                     ) from exc
-                self._sleep(delay)
-            except (URLError, TimeoutError, OSError) as exc:
                 if attempt == self.retries:
+                    if code == 429 or retry_after:
+                        raise RetryLaterError(
+                            f"API HTTP {code}; retry budget exhausted; try later"
+                        ) from exc
+                    raise QanError(f"API HTTP {code} at {path}") from exc
+                self._sleep(delay)
+            except (
+                URLError,
+                TimeoutError,
+                OSError,
+                HTTPException,
+                _UnavailableResponse,
+            ) as exc:
+                if attempt == self.retries:
+                    if isinstance(exc, _UnavailableResponse):
+                        raise QanError(
+                            f"API returned unavailable {exc} at {path}"
+                        ) from exc
                     raise QanError(f"API connection failed at {path}") from exc
                 self._sleep(2**attempt)
             except (ValueError, UnicodeError) as exc:
@@ -124,16 +153,13 @@ class Client:
     def block(self, number, *, full=True):
         if isinstance(number, bool) or not isinstance(number, int) or number < 0:
             raise QanError("Block number must be a nonnegative integer")
-        data = self._get(f"/getBlockByNumber/{number}/{str(full).lower()}/")
-        block = data.get("Block")
-        if not isinstance(block, dict):
-            raise QanError(f"Block {number} is unavailable")
-        return block
+        return self._get(
+            f"/getBlockByNumber/{number}/{str(full).lower()}/", expected=("Block", dict)
+        )["Block"]
 
     def receipts(self, number):
         if isinstance(number, bool) or not isinstance(number, int) or number < 0:
             raise QanError("Block number must be a nonnegative integer")
-        receipts = self._get(f"/getBlockReceipts/{number}/").get("TransactionReceipts")
-        if not isinstance(receipts, list):
-            raise QanError(f"Receipts for block {number} are unavailable")
-        return receipts
+        return self._get(
+            f"/getBlockReceipts/{number}/", expected=("TransactionReceipts", list)
+        )["TransactionReceipts"]

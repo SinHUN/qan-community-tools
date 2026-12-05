@@ -9,3 +9,5 @@
 - Added offline fixture/transport/CLI/recovery tests and an opt-in bounded live test.
 
 - Licensed under MIT.
+- Retry temporarily null block/receipt responses and stop collection when the API
+  requires a longer wait. Preserve partial coverage for a later resume.

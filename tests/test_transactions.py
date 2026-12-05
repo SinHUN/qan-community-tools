@@ -5,9 +5,10 @@ import tempfile
 import unittest
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 from qan_tools.core.cache import Cache
-from qan_tools.core.errors import QanError
+from qan_tools.core.errors import QanError, RetryLaterError
 from qan_tools.transactions import collect, write_csv, write_json
 from tests.helpers import FakeClient
 
@@ -160,6 +161,38 @@ class CollectionTests(unittest.TestCase):
     def test_no_saved_job_cannot_be_resumed(self):
         with self.assertRaisesRegex(QanError, "No saved scan"):
             collect(self.client, self.cache, resume=True)
+
+    def test_receipt_rate_limit_stops_without_end_revalidation(self):
+        original = self.client.receipts
+
+        def limited(number):
+            if number == 11:
+                raise RetryLaterError("Wait before retrying")
+            return original(number)
+
+        with patch.object(self.client, "receipts", side_effect=limited):
+            result = self.run_scan()
+        self.assertTrue(result.metadata["rate_limited"])
+        self.assertFalse(result.metadata["complete"])
+        self.assertEqual(result.metadata["scanned_blocks"], [10])
+        self.assertEqual(result.metadata["missing_blocks"], [11, 12])
+        self.assertEqual(self.client.block_calls, [(12, True), (10, True), (11, True)])
+        resumed = collect(self.client, self.cache, resume=True)
+        self.assertTrue(resumed.metadata["complete"])
+
+    def test_end_revalidation_failure_does_not_claim_a_chain_change(self):
+        original = self.client.block
+
+        def fail_final(number, *, full=True):
+            if number == 12 and not full:
+                raise QanError("Unavailable")
+            return original(number, full=full)
+
+        with patch.object(self.client, "block", side_effect=fail_final):
+            result = self.run_scan()
+        self.assertFalse(result.metadata["complete"])
+        self.assertFalse(result.metadata["chain_changed"])
+        self.assertEqual(result.metadata["missing_blocks"], [])
 
     def test_wrong_network_and_source_are_rejected(self):
         self.client.chain = "1"

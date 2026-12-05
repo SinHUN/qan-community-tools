@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from qan_tools import __version__
-from qan_tools.core.errors import QanError
+from qan_tools.core.errors import QanError, RetryLaterError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, block_identity, integer, parse_block
 
@@ -138,6 +138,7 @@ def collect(
     cache.set_meta("job", job)
     rows, scanned, missing_blocks, missing_receipts, errors = [], [], [], [], []
     interrupted, chain_changed = False, False
+    rate_limited = False
     previous_number = previous_hash = None
     selected = set(addresses)
     seen_hashes = set()
@@ -174,6 +175,8 @@ def collect(
                 else:
                     try:
                         receipts = client.receipts(number)
+                    except RetryLaterError:
+                        raise
                     except QanError as exc:
                         errors.append({"block_number": number, "error": str(exc)})
             parsed, missing = parse_block(block, receipts)
@@ -196,11 +199,16 @@ def collect(
             next_number = number + 1 if number in scanned else number
             missing_blocks.extend(range(next_number, to_block + 1))
             break
+        except RetryLaterError as exc:
+            rate_limited = True
+            missing_blocks.extend(range(number, to_block + 1))
+            errors.append({"block_number": number, "error": str(exc)})
+            break
         except QanError as exc:
             missing_blocks.append(number)
             errors.append({"block_number": number, "error": str(exc)})
             previous_number = previous_hash = None
-    if not interrupted:
+    if not (interrupted or rate_limited):
         try:
             final_hash, _ = block_identity(client.block(to_block, full=False), to_block)
             if final_hash != end_hash:
@@ -214,8 +222,10 @@ def collect(
                 )
         except KeyboardInterrupt:
             interrupted = True
+        except RetryLaterError as exc:
+            rate_limited = True
+            errors.append({"block_number": to_block, "error": str(exc)})
         except QanError as exc:
-            chain_changed = True
             errors.append(
                 {
                     "block_number": to_block,
@@ -247,6 +257,7 @@ def collect(
         "complete": complete,
         "interrupted": interrupted,
         "chain_changed": chain_changed,
+        "rate_limited": rate_limited,
         "errors": errors,
         "filters": {
             "addresses": list(addresses),

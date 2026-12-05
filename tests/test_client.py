@@ -4,11 +4,12 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from email.message import Message
 from email.utils import format_datetime
+from http.client import IncompleteRead
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 
 from qan_tools.core.client import Client
-from qan_tools.core.errors import QanError
+from qan_tools.core.errors import QanError, RetryLaterError
 
 
 class ClientTests(unittest.TestCase):
@@ -90,3 +91,44 @@ class ClientTests(unittest.TestCase):
         ):
             with self.subTest(options=options), self.assertRaises(QanError):
                 Client(**options)
+
+    def test_temporary_null_block_is_retried_within_shared_budget(self):
+        client = self.client([b'{"Block":null}', b'{"Block":{"Number":"10"}}'])
+        self.assertEqual(client.block(10), {"Number": "10"})
+        self.assertEqual(len(self.requests), 2)
+
+    def test_persistent_null_block_is_bounded(self):
+        client = self.client([b'{"Block":null}'] * 3)
+        with self.assertRaisesRegex(QanError, "unavailable Block"):
+            client.block(10)
+        self.assertEqual(len(self.requests), 3)
+
+    def test_empty_receipts_are_valid_but_null_receipts_retry(self):
+        client = self.client(
+            [b'{"TransactionReceipts":null}', b'{"TransactionReceipts":[]}']
+        )
+        self.assertEqual(client.receipts(10), [])
+        self.assertEqual(len(self.requests), 2)
+
+    def test_malformed_block_schema_is_not_retried(self):
+        for value in (b'{"Block":[]}', b'{"unrelated":1}'):
+            client = self.client([value])
+            with self.assertRaises(QanError):
+                client.block(10)
+            self.assertEqual(len(self.requests), 1)
+
+    def test_truncated_transport_response_is_retried(self):
+        client = self.client([IncompleteRead(b"{"), b'{"ChainId":"1121"}'])
+        self.assertEqual(client.chain_id(), "1121")
+
+    def test_exhausted_rate_limit_requires_later_collection(self):
+        client = self.client([self.http_error(429)] * 3)
+        with self.assertRaises(RetryLaterError):
+            client.chain_id()
+        self.assertEqual(len(self.requests), 3)
+
+    def test_long_service_retry_after_stops_before_next_attempt(self):
+        client = self.client([self.http_error(503, "120")])
+        with self.assertRaises(RetryLaterError):
+            client.chain_id()
+        self.assertEqual(len(self.requests), 1)

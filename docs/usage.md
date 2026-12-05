@@ -31,9 +31,10 @@ the output pair is written; `output_write_pending: true` requires rerunning outp
 ## Requests and output
 
 Requests are sequential with 0.2-second spacing, a 20-second timeout and up to two
-retries for connection errors, HTTP 429 and selected 5xx responses. Retry-After
-delays over 60 seconds abort the request instead of retrying early. Set `--timeout`
-to change the request timeout.
+retries for connection errors, temporarily null blocks/receipts, HTTP 429 and
+selected 5xx responses. An exhausted rate-limit retry budget or Retry-After delay
+over 60 seconds stops collection; retry the saved scan later. Set `--timeout` to
+change the request timeout.
 
 Output directories must exist. Files are replaced only after their contents are
 written. Concurrent writes to the same output paths are unsupported. JSON amounts

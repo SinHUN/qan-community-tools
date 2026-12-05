@@ -42,7 +42,7 @@ The metadata records:
 - `missing_blocks`: requested heights not successfully parsed; receipt/data
   inconsistencies may make a block missing even when an HTTP response existed.
 - `missing_receipts`: transaction hashes whose receipts were not returned.
-- `result_count`, `complete`, `interrupted`, `chain_changed` and `errors` (objects
+- `result_count`, `complete`, `interrupted`, `chain_changed`, `rate_limited` and `errors` (objects
   with `block_number` and a concise `error`).
 - `filters`: normalized/deduplicated `addresses`, `direction` and `status`.
 - `scope`: explicit top-level-only coverage.
