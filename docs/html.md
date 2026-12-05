@@ -28,6 +28,10 @@ labels retain full addresses in search, tooltips, details and downloaded data.
 Aggregated selection exposes individual transaction references. Failed values never
 enter successful-value widths/sums. Visual ranks affect presentation only.
 
+Isolated addresses in the embedded graph remain visible and searchable, including
+zero-hop results. Transaction filters hide endpoints with no remaining transactions;
+category filters also apply to isolated addresses.
+
 Coverage and source-search truncation remain visible. Rendering filters operate on
 the embedded dataset and make no new blockchain requests. HTML defaults to at most
 2,000 nodes and 10,000 transactions; `--html-node-limit` and

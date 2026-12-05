@@ -34,4 +34,7 @@ HTML export requires no Node.js runtime. Its browser checks use a separately
 installed Playwright package and a local Chrome/Chromium executable. Set
 `PLAYWRIGHT_MODULE` to that package's absolute path and `BROWSER_EXECUTABLE` to
 the browser, then run `node tests/browser_graph.mjs path/to/graph.html`.
+Run `node tests/browser_graph_isolates.mjs path/to/graph.html` to check isolated
+addresses, using an artifact with a transaction between different addresses as
+the template. The check creates its own in-memory browser fixtures.
 Keep local browser dependencies and generated artifacts under ignored `.qan-tools/`.

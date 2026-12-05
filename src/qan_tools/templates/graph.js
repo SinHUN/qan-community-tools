@@ -5,6 +5,10 @@ const $ = (id) => document.getElementById(id),
 const svg = $("canvas"),
   scene = $("scene"),
   nodeMap = new Map(data.nodes.map((n) => [n.address, n]));
+const incidentAddresses = new Set(
+  data.transactions.flatMap((r) => [r.source, r.target].filter(Boolean)),
+);
+const isolatedNodes = data.nodes.filter((n) => !incidentAddresses.has(n.address));
 const categories = [
   ...new Set(data.nodes.map((n) => n.category).filter(Boolean)),
 ].sort();
@@ -344,8 +348,9 @@ function render() {
   const ids = new Set(
     visibleRows.flatMap((r) => (r.target ? [r.source, r.target] : [r.source])),
   );
-  if (data.transactions.length === 0)
-    for (const n of data.nodes) ids.add(n.address);
+  for (const n of isolatedNodes)
+    if (!$("category").value || n.category === $("category").value)
+      ids.add(n.address);
   activeNodes = data.nodes.filter((n) => ids.has(n.address));
   const counts = new Map(activeNodes.map((n) => [n.address, 0])),
     values = new Map(activeNodes.map((n) => [n.address, 0n]));
@@ -530,7 +535,7 @@ function render() {
     ($("mode").value === "aggregated"
       ? " aggregated pairs"
       : " individual edges");
-  $("empty").hidden = visibleRows.length !== 0;
+  $("empty").hidden = activeNodes.length !== 0;
   clearSelection();
   if (initial) {
     fit();

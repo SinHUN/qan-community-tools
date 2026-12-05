@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep isolated addresses visible in mixed HTML graphs and show node-only results
+  without an empty-transaction overlay.
+
 - Preserve isolated graph nodes during unrestricted selection and zero-hop paths;
   evaluate repeated counterparty sets with independent nonoverlapping windows.
 
