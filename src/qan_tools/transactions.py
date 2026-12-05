@@ -1,0 +1,287 @@
+"""Bounded top-level transaction collection, filtering and structured export."""
+
+import csv
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from qan_tools import __version__
+from qan_tools.core.errors import QanError
+from qan_tools.core.network import TESTNET
+from qan_tools.core.parsing import address, block_identity, integer, parse_block
+
+MAX_BLOCKS = 10_000
+FIELDS = (
+    "transaction_hash",
+    "block_number",
+    "block_hash",
+    "timestamp_utc",
+    "transaction_index",
+    "sender",
+    "recipient",
+    "value_atomic",
+    "value_native",
+    "status",
+    "gas_used",
+    "effective_gas_price_atomic",
+    "fee_atomic",
+    "fee_native",
+    "input_data",
+    "contract_address",
+)
+
+
+def now_utc():
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+@dataclass
+class ExportResult:
+    """Rows and coverage for the requested range, including partial results."""
+
+    transactions: list[dict]
+    metadata: dict
+
+
+def collect(
+    client,
+    cache,
+    *,
+    from_block=None,
+    to_block=None,
+    last_blocks=None,
+    addresses=(),
+    direction="any",
+    status="any",
+    resume=False,
+    progress=None,
+):
+    """Collect at most 10,000 blocks, inclusive; never print or exit.
+
+    End height/hash and filters are persisted before processing. Resume restores
+    that exact request. Cached block hashes are revalidated on every run; changed
+    hashes invalidate their cached descendants. Ctrl+C returns marked partial
+    data and leaves per-block checkpoints available for a later resume.
+    """
+    if integer(client.chain_id(), "ChainId") != TESTNET.chain_id:
+        raise QanError("RPC chain ID does not match QAN TestNet (1121)")
+    if cache.get_meta("source") != {
+        "rpc_url": client.base_url,
+        "chain_id": TESTNET.chain_id,
+    }:
+        raise QanError("Cache source does not match the client")
+    started = now_utc()
+    if resume:
+        if (
+            from_block is not None
+            or to_block is not None
+            or last_blocks is not None
+            or addresses
+            or direction != "any"
+            or status != "any"
+        ):
+            raise QanError(
+                "Resume restores the saved range and filters; omit new range/filter arguments"
+            )
+        job = cache.get_meta("job")
+        if job is None:
+            raise QanError("No saved scan to resume in this cache")
+        from_block, to_block = job["from_block"], job["to_block"]
+        addresses, direction, status = job["addresses"], job["direction"], job["status"]
+    else:
+        if last_blocks is not None:
+            if from_block is not None or to_block is not None:
+                raise QanError(
+                    "Use either last_blocks or an explicit inclusive block range"
+                )
+            last_blocks = integer(last_blocks, "last_blocks")
+            if not 1 <= last_blocks <= MAX_BLOCKS:
+                raise QanError(f"last_blocks must be between 1 and {MAX_BLOCKS}")
+            to_block = integer(client.latest_number(), "BlockNumber")
+            from_block = max(0, to_block - last_blocks + 1)
+        if from_block is None or to_block is None:
+            raise QanError("Specify both range endpoints or last_blocks")
+        from_block = integer(from_block, "from_block")
+        to_block = integer(to_block, "to_block")
+        if (
+            from_block > to_block
+            or to_block > 2**63 - 1
+            or to_block - from_block + 1 > MAX_BLOCKS
+        ):
+            raise QanError(
+                f"Use an ascending inclusive range of at most {MAX_BLOCKS} blocks"
+            )
+        addresses = sorted({address(value) for value in addresses})
+        if direction not in {"any", "incoming", "outgoing"} or status not in {
+            "any",
+            "success",
+            "failed",
+        }:
+            raise QanError("Invalid direction or status filter")
+        if direction != "any" and not addresses:
+            raise QanError("Direction filtering requires at least one address")
+        job = {
+            "from_block": from_block,
+            "to_block": to_block,
+            "addresses": addresses,
+            "direction": direction,
+            "status": status,
+        }
+    end_block = client.block(to_block)
+    end_hash, _ = block_identity(end_block, to_block)
+    if resume and end_hash != job["end_block_hash"]:
+        cache.invalidate_from(from_block)
+        raise QanError(
+            "Pinned end block changed; start a new explicit scan instead of resuming"
+        )
+    job["end_block_hash"] = end_hash
+    cache.set_meta("job", job)
+    rows, scanned, missing_blocks, missing_receipts, errors = [], [], [], [], []
+    interrupted, chain_changed = False, False
+    previous_number = previous_hash = None
+    selected = set(addresses)
+    seen_hashes = set()
+    for number in range(from_block, to_block + 1):
+        try:
+            cached = cache.get_block(number)
+            current = (
+                end_block
+                if number == to_block
+                else client.block(number, full=cached is None)
+            )
+            current_hash, parent = block_identity(current, number)
+            if cached and cached[0] != current_hash:
+                cache.invalidate_from(number)
+                cached = None
+                current = client.block(number)
+                current_hash, parent = block_identity(current, number)
+            if previous_number == number - 1 and parent != previous_hash:
+                cache.invalidate_from(number - 1)
+                chain_changed = True
+                missing_blocks.extend(range(number, to_block + 1))
+                errors.append(
+                    {
+                        "block_number": number,
+                        "error": "Parent hash does not match previous block; scan stopped",
+                    }
+                )
+                break
+            block = cached[1] if cached else current
+            receipts = cached[2] if cached else None
+            if receipts is None:
+                if not block.get("Transactions"):
+                    receipts = []
+                else:
+                    try:
+                        receipts = client.receipts(number)
+                    except QanError as exc:
+                        errors.append({"block_number": number, "error": str(exc)})
+            parsed, missing = parse_block(block, receipts)
+            hashes = {row["transaction_hash"] for row in parsed}
+            if seen_hashes & hashes:
+                raise QanError("Transaction hash appears in more than one block")
+            # Do not freeze partial receipt sets: fetch again on the next run.
+            cache.put_block(number, current_hash, block, None if missing else receipts)
+            seen_hashes.update(hashes)
+            rows.extend(
+                row for row in parsed if _matches(row, selected, direction, status)
+            )
+            missing_receipts.extend(missing)
+            scanned.append(number)
+            previous_number, previous_hash = number, current_hash
+            if progress:
+                progress(number, to_block, len(rows))
+        except KeyboardInterrupt:
+            interrupted = True
+            next_number = number + 1 if number in scanned else number
+            missing_blocks.extend(range(next_number, to_block + 1))
+            break
+        except QanError as exc:
+            missing_blocks.append(number)
+            errors.append({"block_number": number, "error": str(exc)})
+            previous_number = previous_hash = None
+    if not interrupted:
+        try:
+            final_hash, _ = block_identity(client.block(to_block, full=False), to_block)
+            if final_hash != end_hash:
+                chain_changed = True
+                cache.invalidate_from(from_block)
+                errors.append(
+                    {
+                        "block_number": to_block,
+                        "error": "Pinned end block changed during scan",
+                    }
+                )
+        except KeyboardInterrupt:
+            interrupted = True
+        except QanError as exc:
+            chain_changed = True
+            errors.append(
+                {
+                    "block_number": to_block,
+                    "error": f"End block revalidation failed: {exc}",
+                }
+            )
+    complete = not (
+        missing_blocks or missing_receipts or errors or interrupted or chain_changed
+    )
+    metadata = {
+        "schema_version": 1,
+        "tool_version": __version__,
+        "network": TESTNET.name,
+        "chain_id": TESTNET.chain_id,
+        "rpc_url": client.base_url,
+        "native_decimals": TESTNET.native_decimals,
+        "started_at_utc": started,
+        "finished_at_utc": now_utc(),
+        "requested_range": {
+            "from_block": from_block,
+            "to_block": to_block,
+            "inclusive": True,
+        },
+        "end_block_hash": end_hash,
+        "scanned_blocks": scanned,
+        "missing_blocks": sorted(set(missing_blocks)),
+        "missing_receipts": sorted(set(missing_receipts)),
+        "result_count": len(rows),
+        "complete": complete,
+        "interrupted": interrupted,
+        "chain_changed": chain_changed,
+        "errors": errors,
+        "filters": {
+            "addresses": list(addresses),
+            "direction": direction,
+            "status": status,
+        },
+        "scope": "top-level transactions only; no token transfers, logs or internal execution",
+    }
+    return ExportResult(rows, metadata)
+
+
+def _matches(row, addresses, direction, status):
+    if status != "any" and row["status"] != status:
+        return False
+    if not addresses:
+        return True
+    incoming, outgoing = row["recipient"] in addresses, row["sender"] in addresses
+    return {"any": incoming or outgoing, "incoming": incoming, "outgoing": outgoing}[
+        direction
+    ]
+
+
+def write_json(result, stream):
+    """Write one JSON document, preserving nulls and exact monetary strings."""
+    json.dump(
+        {"metadata": result.metadata, "transactions": result.transactions},
+        stream,
+        indent=2,
+        allow_nan=False,
+    )
+    stream.write("\n")
+
+
+def write_csv(result, stream):
+    """Write fixed columns. Nulls use an empty cell; metadata is separate."""
+    writer = csv.DictWriter(stream, fieldnames=FIELDS)
+    writer.writeheader()
+    writer.writerows(result.transactions)

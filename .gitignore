@@ -1,0 +1,37 @@
+# Internal development instructions (never publish).
+AGENTS.md
+
+# Python and build products.
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+
+# Local configuration, credentials, data and exports.
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/
+.qan-tools/
+exports/
+/transactions*.csv
+/transactions*.json
+/metadata.json
+*.tmp
+*.sqlite*
+*.db
+
+# Editor and OS files.
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
