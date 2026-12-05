@@ -132,15 +132,16 @@ def document(graph, *, aggregated=False):
     metadata = deepcopy(graph.metadata)
     metadata["representation"] = "aggregated" if aggregated else "individual"
     metadata["individual_edge_count"] = graph.metadata["edge_count"]
+    edges = graph.aggregate() if aggregated else None
     if aggregated:
-        metadata["edge_count"] = len(graph.aggregate())
+        metadata["edge_count"] = len(edges)
     result = {
         "metadata": metadata,
         "nodes": deepcopy(list(graph.nodes)),
         "transactions": deepcopy(list(graph.transactions)),
     }
     if aggregated:
-        result["aggregated_edges"] = graph.aggregate()
+        result["aggregated_edges"] = edges
     return result
 
 
