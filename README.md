@@ -1,10 +1,41 @@
 # QAN Community Tools
 
-Read-only Python library and command-line tools for collecting, exporting and
-investigating public QANplatform transaction data. Prepare research datasets,
-summarize wallet activity and explore transaction relationships on QAN TestNet.
+QAN Community Tools is an independent, MIT-licensed toolkit for investigating
+public blockchain transactions. It helps blockchain researchers, security
+analysts, financial investigators and institutional research teams trace
+transactions, explore address relationships and prepare reproducible datasets.
 
-Independent community project; not an official QANplatform SDK.
+Currently supports QAN TestNet through read-only public data access, with a
+command-line interface and Python library. Not an official QANplatform SDK.
+
+## Visual investigation example
+
+![Recorded QAN TestNet transactions: one source, three branches and a shared destination](examples/images/testnet-flow.png)
+
+One address sends to three intermediate addresses, which later send to a shared
+destination. The six successful TestNet transactions span 18 seconds; each arrow
+represents 0.0005 native units.
+
+This example shows how chronological paths, dispersion and consolidation reveal
+relationships across multiple transactions. The labels describe roles in this
+selected graph. Transaction order and matching amounts do not establish which
+incoming funds paid for a later transfer.
+
+[Explore the visual examples](examples/README.md) for exact ranges, reproduction
+commands and downloadable HTML graphs that open locally without installation.
+
+## Application areas
+
+The toolkit's capabilities can support the following research and review tasks:
+
+| Area | Example applications |
+| --- | --- |
+| **Blockchain Forensics** | Trace chronological transaction paths and uncover relationships between addresses. |
+| **Cybersecurity** | Examine transaction activity around an incident and investigate configurable transaction patterns. |
+| **Financial Investigations** | Analyze distribution, consolidation and connections across multiple transfers. |
+| **Compliance & Audit Support** | Prepare structured transaction records with full identifiers and documented data coverage for review. |
+| **Institutional Research** | Independently analyze and visualize activity within defined blockchain datasets. |
+| **Public Sector Research** | Collect public transaction data and examine transaction networks for analytical studies. |
 
 ## Features
 
@@ -66,22 +97,6 @@ selection and filters. Export JSON, CSV, GraphML, GEXF or DOT.
 
 *Share self-contained visual investigations or continue analysis in tools such
 as Gephi, yEd and NetworkX.*
-
-## Visual investigation example
-
-![Recorded QAN TestNet transactions: one source, three branches and a shared destination](examples/images/testnet-flow.png)
-
-One address sends to three intermediate addresses, which later send to a shared
-destination. The six successful TestNet transactions span 18 seconds; each arrow
-represents 0.0005 native units.
-
-This example shows how chronological paths, dispersion and consolidation reveal
-relationships across multiple transactions. The labels describe roles in this
-selected graph. Transaction order and matching amounts do not establish which
-incoming funds paid for a later transfer.
-
-[Explore the visual examples](examples/README.md) for exact ranges, reproduction
-commands and downloadable HTML graphs that open locally without installation.
 
 ## Install
 
