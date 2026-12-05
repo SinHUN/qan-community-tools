@@ -1,0 +1,55 @@
+{
+  "metadata": {
+    "schema_version": 1,
+    "tool_version": "0.1.0.dev0",
+    "network": "QAN TestNet",
+    "chain_id": 1121,
+    "rpc_url": "https://rpc-testnet.qanplatform.com",
+    "native_decimals": 18,
+    "started_at_utc": "2026-12-05T13:35:44.611617Z",
+    "finished_at_utc": "2026-12-05T13:35:54.905022Z",
+    "requested_range": {
+      "from_block": 1352807,
+      "to_block": 1352807,
+      "inclusive": true
+    },
+    "end_block_hash": "0x92690d78b755f453c52dac9d9034b06093c496e1ad1c9f7205f053a008383e33",
+    "scanned_blocks": [
+      1352807
+    ],
+    "missing_blocks": [],
+    "missing_receipts": [],
+    "result_count": 1,
+    "complete": true,
+    "interrupted": false,
+    "chain_changed": false,
+    "rate_limited": false,
+    "errors": [],
+    "filters": {
+      "addresses": [],
+      "direction": "any",
+      "status": "any"
+    },
+    "scope": "top-level transactions only; no token transfers, logs or internal execution"
+  },
+  "transactions": [
+    {
+      "transaction_hash": "0xcaf04582c097c57f425e923bca68bc91697144e34cb16b74d13a185e5000959a",
+      "block_number": 1352807,
+      "block_hash": "0x92690d78b755f453c52dac9d9034b06093c496e1ad1c9f7205f053a008383e33",
+      "timestamp_utc": "2026-05-04T08:22:50Z",
+      "transaction_index": 0,
+      "sender": "0x76a1d75acf1555be31aa4feb0165827571124112",
+      "recipient": "0x7c3a0452626fbaadb4b44671cf5ba7f8e7964534",
+      "value_atomic": "1000000000000000000",
+      "value_native": "1.000000000000000000",
+      "status": "success",
+      "gas_used": 197005,
+      "effective_gas_price_atomic": "490000001715",
+      "fee_atomic": "96532450337863575",
+      "fee_native": "0.096532450337863575",
+      "input_data": "0xda9c02cf000000000000000000000000ef55bd663f1e10c0e520ea7c76e7236087a6500f000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000000000000000000000000000de0b6b3a7640000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000001200000000000000000000000000000000000000000000000000000000000000035697066733a2f2f516d61687976556e6b69374543727270344d633269576a73635a77687842563756657a414d6932455671575270480000000000000000000000000000000000000000000000000000000000000000000000000000000000000674eeb51a5d660c4f2cb8a98d035d52196e2c2ca90f5265cfa299d748f1e0d9c8bc065843c94556a64cc18f09d6da4d13ce176cd73d143334a7fe56ef39d7528f62567b43334e5aa1f3c5f2ba1f174e745fa91015141d83edd932ab3ee0d1d53833ea32c009aea3f388bc50ae15a58aac8ea2c0152ed4e3000a9fb1d79c4579dbed6672a90c80092c6174d0196c871aac95efed4551e9922f4d68d1219d550f01e8e164d96103fc18941b87b103b0d58bb2379f7081d17af1de85189a28f9a2e2",
+      "contract_address": null
+    }
+  ]
+}

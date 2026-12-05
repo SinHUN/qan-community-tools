@@ -32,7 +32,7 @@ function text(tag, value, className = "") {
 function field(parent, name, value, link = null) {
   parent.append(text("dt", name));
   const dd = text("dd", "");
-  if (link) {
+  if (link && data.viewer.allow_explorer) {
     const a = text("a", value, "mono");
     a.href = link;
     a.target = "_blank";

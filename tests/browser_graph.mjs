@@ -24,6 +24,7 @@ try{
  await page.locator('#search').fill(first);
  await page.locator('#find').click();
  assert.ok((await page.locator('#detail-body').innerText()).includes(first));
+ assert.equal((await page.locator('#detail-body a').count())>0,dataset.viewer.allow_explorer);
  const labelled=dataset.nodes.find(node=>node.label);
  if(labelled){await page.locator('#search').fill(labelled.label);await page.locator('#find').click();assert.ok((await page.locator('#detail-body').innerText()).includes(labelled.label));assert.equal(await page.evaluate(()=>window.__pwned),undefined);}
  const initialEdges=await page.locator('.edge').count();

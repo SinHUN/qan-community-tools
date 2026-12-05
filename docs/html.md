@@ -7,6 +7,7 @@ qan-tools graph build --input transactions.json --format html --aggregate --outp
 Open the resulting file directly in a modern browser with BigInt support. The file
 contains its data, SVG renderer, styles and scripts; no server or external assets
 are needed. Explorer links navigate only when the analyst selects them.
+Explicitly synthetic datasets display their origin and omit explorer links.
 
 | Control | Behaviour |
 | --- | --- |

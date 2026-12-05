@@ -1,0 +1,212 @@
+{
+  "metadata": {
+    "graph_schema_version": 1,
+    "representation": "individual",
+    "network": "QAN TestNet",
+    "chain_id": 1121,
+    "asset_id": "native:1121",
+    "native_decimals": 18,
+    "dataset": {
+      "schema_version": 1,
+      "tool_version": "0.1.0.dev0",
+      "network": "QAN TestNet",
+      "chain_id": 1121,
+      "rpc_url": "https://rpc-testnet.qanplatform.com",
+      "native_decimals": 18,
+      "started_at_utc": "2026-12-05T13:42:58.709087Z",
+      "finished_at_utc": "2026-12-05T13:42:59.802253Z",
+      "requested_range": {
+        "from_block": 3072768,
+        "to_block": 3072809,
+        "inclusive": true
+      },
+      "end_block_hash": "0xc35636f070ff54c3429b39bf5becf520e71de2152e4412c1747b036b0f44b8e3",
+      "scanned_blocks": [
+        3072768,
+        3072769,
+        3072770,
+        3072771,
+        3072772,
+        3072773,
+        3072774,
+        3072775,
+        3072776,
+        3072777,
+        3072778,
+        3072779,
+        3072780,
+        3072781,
+        3072782,
+        3072783,
+        3072784,
+        3072785,
+        3072786,
+        3072787,
+        3072788,
+        3072789,
+        3072790,
+        3072791,
+        3072792,
+        3072793,
+        3072794,
+        3072795,
+        3072796,
+        3072797,
+        3072798,
+        3072799,
+        3072800,
+        3072801,
+        3072802,
+        3072803,
+        3072804,
+        3072805,
+        3072806,
+        3072807,
+        3072808,
+        3072809
+      ],
+      "missing_blocks": [],
+      "missing_receipts": [],
+      "result_count": 976,
+      "complete": true,
+      "interrupted": false,
+      "chain_changed": false,
+      "rate_limited": false,
+      "errors": [],
+      "filters": {
+        "addresses": [],
+        "direction": "any",
+        "status": "any"
+      },
+      "scope": "top-level transactions only; no token transfers, logs or internal execution"
+    },
+    "node_count": 3,
+    "transaction_count": 2,
+    "edge_count": 2,
+    "unresolved_transaction_hashes": [],
+    "unmatched_label_addresses": [],
+    "selections": [
+      {
+        "from_block": null,
+        "to_block": null,
+        "from_time": null,
+        "to_time": null,
+        "min_value_atomic": "0",
+        "status": "any",
+        "exclude": []
+      }
+    ],
+    "analysis": "paths",
+    "parameters": {
+      "source": "0xd305fdb393081714fe80bf2145949e7f2ec72248",
+      "target": "0x3d1fd9b1df04b16d58c9a316835e933b844df271",
+      "shortest": true,
+      "chronological": true,
+      "max_depth": 3,
+      "max_nodes": 1000,
+      "max_edges": 5000,
+      "max_paths": 3000,
+      "max_states": 20000
+    },
+    "source_truncated": false,
+    "search_complete": true,
+    "truncated": false,
+    "truncation_reasons": []
+  },
+  "nodes": [
+    {
+      "address": "0x3d1fd9b1df04b16d58c9a316835e933b844df271",
+      "kind": "address",
+      "label": "",
+      "category": "",
+      "label_source": ""
+    },
+    {
+      "address": "0xd305fdb393081714fe80bf2145949e7f2ec72248",
+      "kind": "address",
+      "label": "",
+      "category": "",
+      "label_source": ""
+    },
+    {
+      "address": "0xed5dccc05c36fd00b0e0666f20b8c0c3ed1a9f88",
+      "kind": "address",
+      "label": "",
+      "category": "",
+      "label_source": ""
+    }
+  ],
+  "transactions": [
+    {
+      "transaction_hash": "0x3c330a8eb437edaf866f7d4115cccf5a0dc76822b005b2512a2e8720ad906e37",
+      "block_number": 3072768,
+      "block_hash": "0x9d1b85caae8f1ddbcccbe187f5585e4754926cc73dc657f066a19c774c9fad19",
+      "timestamp_utc": "2026-09-05T11:43:20Z",
+      "transaction_index": 70,
+      "sender": "0xd305fdb393081714fe80bf2145949e7f2ec72248",
+      "recipient": "0xed5dccc05c36fd00b0e0666f20b8c0c3ed1a9f88",
+      "value_atomic": "500000000000000",
+      "value_native": "0.000500000000000000",
+      "status": "success",
+      "gas_used": 21000,
+      "effective_gas_price_atomic": "1203679854",
+      "fee_atomic": "25277276934000",
+      "fee_native": "0.000025277276934000",
+      "input_data": "0x",
+      "contract_address": null,
+      "asset_id": "native:1121",
+      "source": "0xd305fdb393081714fe80bf2145949e7f2ec72248",
+      "target": "0xed5dccc05c36fd00b0e0666f20b8c0c3ed1a9f88",
+      "activity_type": "top_level_transaction",
+      "successful_value_atomic": "500000000000000"
+    },
+    {
+      "transaction_hash": "0xe4522c38b47769e95b4d54976d9c2af6f6b41f8131ebbbda308097f71ae78f59",
+      "block_number": 3072798,
+      "block_hash": "0xc8886616a2a4fc4b43bc546031d98f80aa9451f2d92a992fd3ff1ad6369a0e94",
+      "timestamp_utc": "2026-09-05T11:46:20Z",
+      "transaction_index": 16,
+      "sender": "0xed5dccc05c36fd00b0e0666f20b8c0c3ed1a9f88",
+      "recipient": "0x3d1fd9b1df04b16d58c9a316835e933b844df271",
+      "value_atomic": "500000000000000",
+      "value_native": "0.000500000000000000",
+      "status": "success",
+      "gas_used": 21000,
+      "effective_gas_price_atomic": "1203679854",
+      "fee_atomic": "25277276934000",
+      "fee_native": "0.000025277276934000",
+      "input_data": "0x",
+      "contract_address": null,
+      "asset_id": "native:1121",
+      "source": "0xed5dccc05c36fd00b0e0666f20b8c0c3ed1a9f88",
+      "target": "0x3d1fd9b1df04b16d58c9a316835e933b844df271",
+      "activity_type": "top_level_transaction",
+      "successful_value_atomic": "500000000000000"
+    }
+  ],
+  "statistics": {
+    "transaction_count": 2,
+    "successful_value_atomic": "1000000000000000",
+    "successful_value_native": "0.001000000000000000",
+    "known_fee_atomic": "50554553868000",
+    "unknown_fee_count": 0
+  },
+  "paths": [
+    {
+      "direction": "outgoing",
+      "addresses": [
+        "0xd305fdb393081714fe80bf2145949e7f2ec72248",
+        "0xed5dccc05c36fd00b0e0666f20b8c0c3ed1a9f88",
+        "0x3d1fd9b1df04b16d58c9a316835e933b844df271"
+      ],
+      "transaction_hashes": [
+        "0x3c330a8eb437edaf866f7d4115cccf5a0dc76822b005b2512a2e8720ad906e37",
+        "0xe4522c38b47769e95b4d54976d9c2af6f6b41f8131ebbbda308097f71ae78f59"
+      ],
+      "depth": 2,
+      "first_timestamp_utc": "2026-09-05T11:43:20Z",
+      "last_timestamp_utc": "2026-09-05T11:46:20Z"
+    }
+  ],
+  "found": true
+}

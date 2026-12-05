@@ -20,6 +20,9 @@ def write_html(
     data = document(graph, aggregated=aggregated)
     data["viewer"] = {
         "initial_mode": "aggregated" if aggregated else "individual",
+        "allow_explorer": not str(
+            graph.metadata["dataset"].get("data_origin", "")
+        ).startswith("synthetic"),
         "address_url": "https://testnet.qanscan.com/address/",
         "transaction_url": "https://testnet.qanscan.com/tx/",
     }

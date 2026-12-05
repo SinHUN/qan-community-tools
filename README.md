@@ -12,6 +12,12 @@ data. Independent community project; not an official QANplatform SDK.
 - Resume interrupted scans using a local SQLite cache with block-hash checks.
 - Summarize per-address native values, transaction status, fees, counterparties,
   daily activity and observed activity gaps.
+- Trace chronological transaction paths and analyze address relationships,
+  centrality, dispersion, consolidation and analyst-reference exposure.
+- Detect configurable circular, frequency, amount, inactivity and activity-change
+  patterns within the collected coverage.
+- Export individual or aggregated graphs as JSON, CSV, GraphML, GEXF, DOT and
+  self-contained interactive HTML.
 
 ## Supported network
 
@@ -46,6 +52,8 @@ qan-tools export --from-block 4262000 --to-block 4262099 --output transactions.c
 qan-tools export --last-blocks 100 --address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --direction outgoing --output transactions.csv
 qan-tools export --resume --output transactions.csv
 qan-tools wallet --last-blocks 100 --address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --output wallet.json
+qan-tools graph build --input transactions.json --format html --output graph.html
+qan-tools graph trace --input transactions.json --start-address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --max-depth 2 --output trace.json
 ```
 
 CSV creates `transactions.csv.metadata.json`. Repeat `--address` for multiple
@@ -68,8 +76,10 @@ Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 See [export formats](docs/export-schema.md) and
 [collection, recovery and Python usage](docs/usage.md).
 For wallet report fields and counting rules, see [wallet activity](docs/wallet.md).
-The Python library also supports [transaction graphs](docs/graph.md), including
-parallel edges, exact aggregation and analyst annotations.
+See [transaction graphs and analysis](docs/graph.md), [transaction patterns](docs/patterns.md)
+and [local HTML artifacts](docs/html.md) for CLI and Python semantics.
+[Reproducible examples](examples/README.md) include a synthetic investigation
+dataset and small recorded TestNet samples.
 
 ## Development
 

@@ -1,0 +1,26 @@
+{
+  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+    "label": "Reference account",
+    "category": "reference"
+  },
+  "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+    "label": "Branch B",
+    "category": "branch"
+  },
+  "0xcccccccccccccccccccccccccccccccccccccccc": {
+    "label": "Branch C",
+    "category": "branch"
+  },
+  "0xdddddddddddddddddddddddddddddddddddddddd": {
+    "label": "Consolidation",
+    "category": "recipient"
+  },
+  "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": {
+    "label": "Created contract",
+    "category": "contract"
+  },
+  "0xffffffffffffffffffffffffffffffffffffffff": {
+    "label": "Attempted recipient",
+    "category": "recipient"
+  }
+}

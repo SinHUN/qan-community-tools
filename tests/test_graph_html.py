@@ -37,6 +37,7 @@ class HtmlTests(unittest.TestCase):
         )
         self.assertEqual(payload["nodes"][0]["label"], label)
         self.assertEqual(payload["transactions"][0]["value_atomic"], str(2**256 - 1))
+        self.assertFalse(payload["viewer"]["allow_explorer"])
         self.assertIn("BigInt", html)
 
     def test_size_limits_do_not_silently_truncate(self):
