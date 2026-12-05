@@ -1,72 +1,133 @@
-# Reproducible investigations
+# Visual investigations
 
-Run from the repository root after installing the package. Create an output
-directory first:
+Explore real QAN TestNet transaction relationships, from one-to-many distribution
+to later consolidation. The previews below use six recorded transactions across
+five addresses; no code or live connection is needed to read them.
+
+## Open a graph
+
+Download an HTML file from the table and open it in a modern browser. On GitHub,
+use **Download raw** on the file page. Each file includes its data and viewer.
+
+| View | Open locally | Addresses / transactions | Transaction blocks (inclusive) |
+| --- | --- | --- | --- |
+| Chronological fund flow | [testnet-flow.html](html/testnet-flow.html) | 5 / 6 | 3072788–3072791 |
+| Dispersion | [dispersion.html](html/dispersion.html) | 4 / 3 | 3072788 |
+| Consolidation | [consolidation.html](html/consolidation.html) | 4 / 3 | 3072789–3072791 |
+
+Circles are addresses; arrows follow transaction direction. Select an address
+to see its full identifier and transaction references. Select an arrow to inspect
+the exact value, UTC timestamp, receipt status and fee. Search accepts labels
+such as **Branch A**. Scroll to zoom; **Fit graph** restores the overview.
+
+## Chronological fund flow
+
+![Five TestNet addresses connected by six successful transactions](images/testnet-flow.png)
+
+At **11:45:20 UTC on 2026-09-05**, Source sent **0.0005 native units** to each
+of Branches A, B and C. The branches subsequently sent the same amount to
+Destination: A and B at **11:45:26**, C at **11:45:38**. These are three
+chronological two-hop relationships, spanning 18 seconds.
+
+The first-hop total is **0.0015 native units**, and the second-hop total is also
+**0.0015**. Summing all six arrows gives **0.003**, which counts value at both
+hops. The paths establish transaction order; they do not attribute particular
+units of account funds to later transfers.
+
+The labels describe roles in this selected graph. They are analyst annotations,
+not identities or claims of common ownership. [Label-to-address mapping](testnet-flow-labels.json)
+and [full transactions and paths](testnet-flow.json) retain complete identifiers.
+
+## Dispersion: one source, three recipients
+
+![TestNet dispersion graph with Source selected and three transaction references](images/dispersion.png)
+
+The outgoing view isolates the three successful first-hop transfers in block
+**3072788**, all timestamped **2026-09-05T11:45:20Z**. It shows **0.0015 native
+units** distributed among three distinct recipients. Selecting Source lists all
+three transaction references.
+
+## Consolidation: three senders, one destination
+
+![TestNet consolidation graph with Destination selected and three incoming transactions](images/consolidation.png)
+
+The incoming view shows the three successful second-hop transfers in blocks
+**3072789** and **3072791**, from **2026-09-05T11:45:26Z** through
+**11:45:38Z**. Destination receives **0.0015 native units** from three distinct
+senders. This view makes the shared recipient visible without the first-hop edges.
+
+## Reproduce the views
+
+After [installation](../README.md#install), run these commands from the repository
+root. They use the bundled data and make no blockchain requests. Create an output
+directory once:
 
 ```console
 mkdir exports
 ```
 
-## Synthetic transaction graph
-
-`synthetic-transactions.json` is an explicitly fictional six-block dataset:
-eight transactions, six addresses, two branches, consolidation, a return path,
-one failed attempt and a successful contract creation. `synthetic-labels.json`
-contains example analyst annotations. These addresses and hashes are not evidence
-of TestNet activity; the HTML artifact omits explorer links for this dataset.
+**Full flow:**
 
 ```console
-qan-tools graph build --input examples/synthetic-transactions.json --labels examples/synthetic-labels.json --format html --output exports/investigation.html
-qan-tools graph build --input examples/synthetic-transactions.json --format graphml --output exports/investigation.graphml
-qan-tools graph trace --input examples/synthetic-transactions.json --start-address 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --max-depth 2 --output exports/trace.json
-qan-tools graph dispersion --input examples/synthetic-transactions.json --window-seconds 180 --min-counterparties 2 --max-depth 2 --output exports/dispersion.json
-qan-tools graph consolidation --input examples/synthetic-transactions.json --window-seconds 180 --min-counterparties 2 --max-depth 1 --output exports/consolidation.json
-qan-tools graph exposure --input examples/synthetic-transactions.json --reference 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --direction outgoing --max-depth 2 --labels examples/synthetic-labels.json --output exports/exposure.json
-qan-tools graph patterns --input examples/synthetic-transactions.json --kind circular --max-depth 3 --output exports/circular.json
+qan-tools graph build --input examples/testnet-flow.json --labels examples/testnet-flow-labels.json --format html --output exports/testnet-flow.html
 ```
 
-Open `exports/investigation.html` directly in a browser. Switch representation,
-select a node or edge, and use the exact amount, UTC time and status filters.
-See [analysis definitions](../docs/graph.md) and [pattern parameters](../docs/patterns.md).
+**Dispersion and consolidation:** the 30-second window and minimum of three
+counterparties select the patterns shown here.
 
-## Recorded TestNet data
+```console
+qan-tools graph dispersion --input examples/testnet-flow.json --window-seconds 30 --min-counterparties 3 --max-depth 1 --output exports/dispersion.json
+qan-tools graph build --input exports/dispersion.json --labels examples/testnet-flow-labels.json --format html --output exports/dispersion.html
+qan-tools graph consolidation --input examples/testnet-flow.json --window-seconds 30 --min-counterparties 3 --max-depth 1 --output exports/consolidation.json
+qan-tools graph build --input exports/consolidation.json --labels examples/testnet-flow-labels.json --format html --output exports/consolidation.html
+```
 
-| File | Scope | Values |
-| --- | --- | --- |
-| `testnet-1352807.json` | Complete single-block transaction export | One successful requested value of 1 QANX; receipt fee `96532450337863575` atomic |
-| `testnet-path.json` | Two-hop chronological path extracted from blocks 3072768–3072809 | Two successful transactions, each requesting `500000000000000` atomic |
+**Follow the outgoing flow:** depth two includes the branches and their later
+transfers. The dispersion report also identifies the subsequent consolidation.
 
-The recorded data was collected on 2026-12-05 from the official public
+```console
+qan-tools graph trace --input examples/testnet-flow.json --start-address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --direction outgoing --max-depth 2 --output exports/trace.json
+qan-tools graph dispersion --input examples/testnet-flow.json --window-seconds 30 --min-counterparties 3 --max-depth 2 --output exports/two-hop-dispersion.json
+```
+
+Open the generated HTML files. For the preview appearance, choose **Node size →
+Uniform**, keep **Individual transactions** and uniform edge width, then choose
+**Fit graph**. Select Source in the dispersion view or Destination in the
+consolidation view. PNGs are browser screenshots at twice pixel density; the
+full-flow preview crops to the graph pane. Node positions use the viewer's layout.
+
+## Data source and selection
+
+The data was collected on **2026-12-05** from the official public
 `https://rpc-testnet.qanplatform.com` API, using `getBlockByNumber` and
-`getBlockReceipts`. The path retains its original 42-block source metadata and
-analysis parameters; it contains the selected path, not every transaction in that
-source range. Its summed cross-hop value is not a net transfer or fund attribution.
+`getBlockReceipts`. The original collection covers **3072768–3072809** inclusive:
+42 blocks, 976 transactions, with no missing blocks or receipts.
 
-The single-block transaction is also available on
-[QANscan](https://testnet.qanscan.com/tx/0xcaf04582c097c57f425e923bca68bc91697144e34cb16b74d13a185e5000959a).
-Full identifiers, receipt fees and UTC timestamps remain in both files.
-Historical TestNet data may change after a network reset.
+The bundled [flow dataset](testnet-flow.json) contains only the six transactions
+on chronological paths from Source to Destination, with a maximum depth of two,
+within blocks **3072788–3072791**. Successful status and positive native value
+were required. Original collection coverage and selection parameters are retained
+in its metadata. The viewer's **Dataset coverage** panel describes that original
+collection, rather than a full history for the selected addresses.
+
+To select these paths from an export of the original range:
 
 ```console
-qan-tools graph build --input examples/testnet-path.json --format gexf --output exports/testnet-path.gexf
-qan-tools graph build --input examples/testnet-path.json --format html --output exports/testnet-path.html
-qan-tools export --from-block 1352807 --to-block 1352807 --format json --output exports/current-block.json
+qan-tools graph paths --input transactions.json --from-block 3072788 --to-block 3072791 --status success --min-value-atomic 1 --source 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --target 0x3f56f075484b2a85bc556b03120157d05d2ecb66 --chronological --max-depth 2 --output exports/selected-paths.json
 ```
 
-## Python
+These examples cover top-level native transactions. Fees are separate from
+transferred values; token transfers and internal execution are outside this
+dataset. Historical TestNet data can change after a network reset.
+See [analysis definitions](../docs/graph.md) and [HTML controls](../docs/html.md).
 
-```python
-from qan_tools.flow import trace
-from qan_tools.graph_io import read_graph, read_json
+## Other examples
 
-graph = read_graph(
-    "examples/synthetic-transactions.json",
-    labels=read_json("examples/synthetic-labels.json"),
-)
-report = trace(
-    graph,
-    start_address="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    max_depth=2,
-)
-print(report["statistics"])
-```
+| Dataset | Contents |
+| --- | --- |
+| [testnet-path.json](testnet-path.json) | Two chronological transactions from blocks 3072768 and 3072798, each requesting 0.0005 native units |
+| [testnet-1352807.json](testnet-1352807.json) | Complete single-block export: one successful transaction requesting 1 native unit; fee `96532450337863575` atomic |
+| [Synthetic investigation](synthetic.md) | Explicitly fictional cases including failure, creation and a circular path |
+
+The single-block sample has a recorded
+[QANscan transaction reference](https://testnet.qanscan.com/tx/0xcaf04582c097c57f425e923bca68bc91697144e34cb16b74d13a185e5000959a).

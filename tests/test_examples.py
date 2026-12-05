@@ -84,3 +84,114 @@ class ExampleTests(unittest.TestCase):
         self.assertEqual(graph.metadata["analysis"], "paths")
         self.assertTrue(graph.metadata["search_complete"])
         self.assertEqual(len(graph.metadata["dataset"]["scanned_blocks"]), 42)
+
+    def test_recorded_flow_visual_commands_and_bundled_artifacts(self):
+        source = EXAMPLES / "testnet-flow.json"
+        labels = str(EXAMPLES / "testnet-flow-labels.json")
+        graph = read_graph(source)
+        recorded = json.loads(source.read_text(encoding="utf-8"))
+        focal = "0xdb9eb226f658f39a8a998e278f195ea5780fe228"
+        destination = "0x3f56f075484b2a85bc556b03120157d05d2ecb66"
+        self.assertEqual(len(graph.nodes), 5)
+        self.assertEqual(len(graph.transactions), 6)
+        self.assertEqual(len(recorded["paths"]), 3)
+        self.assertEqual(len(graph.metadata["dataset"]["scanned_blocks"]), 42)
+        self.assertEqual(graph.metadata["dataset"]["result_count"], 976)
+        self.assertEqual(
+            {row["block_number"] for row in graph.transactions},
+            {3072788, 3072789, 3072791},
+        )
+        self.assertTrue(
+            all(
+                row["status"] == "success" and row["value_atomic"] == "500000000000000"
+                for row in graph.transactions
+            )
+        )
+        for path in recorded["paths"]:
+            self.assertEqual(path["depth"], 2)
+            self.assertEqual(path["addresses"][0], focal)
+            self.assertEqual(path["addresses"][-1], destination)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def run(action, name, *options, input_path=source):
+                output = root / name
+                with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                    code = main(
+                        [
+                            "graph",
+                            action,
+                            "--input",
+                            str(input_path),
+                            "--output",
+                            str(output),
+                            *options,
+                        ]
+                    )
+                self.assertEqual(code, 0, (action, options))
+                return output
+
+            def html(input_path, name):
+                output = run(
+                    "build",
+                    name,
+                    "--labels",
+                    labels,
+                    "--format",
+                    "html",
+                    input_path=input_path,
+                )
+                self.assertEqual(
+                    output.read_text(encoding="utf-8"),
+                    (EXAMPLES / "html" / name).read_text(encoding="utf-8"),
+                    "Regenerate the bundled HTML using its documented command",
+                )
+
+            html(source, "testnet-flow.html")
+            for kind in ("dispersion", "consolidation"):
+                output = run(
+                    kind,
+                    kind + ".json",
+                    "--window-seconds",
+                    "30",
+                    "--min-counterparties",
+                    "3",
+                    "--max-depth",
+                    "1",
+                )
+                report = json.loads(output.read_text())
+                self.assertEqual(len(report["events"]), 1)
+                self.assertEqual(len(report["transactions"]), 3)
+                self.assertEqual(
+                    report["events"][0]["successful_value_atomic"], "1500000000000000"
+                )
+                html(output, kind + ".html")
+            traced = run(
+                "trace",
+                "trace.json",
+                "--start-address",
+                focal,
+                "--direction",
+                "outgoing",
+                "--max-depth",
+                "2",
+            )
+            trace = json.loads(traced.read_text())
+            self.assertEqual(len(trace["transactions"]), 6)
+            two_hop = run(
+                "dispersion",
+                "two-hop.json",
+                "--window-seconds",
+                "30",
+                "--min-counterparties",
+                "3",
+                "--max-depth",
+                "2",
+            )
+            event = json.loads(two_hop.read_text())["events"][0]
+            self.assertEqual(event["successful_value_atomic"], "3000000000000000")
+            self.assertEqual(len(event["subsequent_consolidations"]), 1)
+            self.assertEqual(
+                event["subsequent_consolidations"][0]["destination"], destination
+            )

@@ -1,0 +1,22 @@
+{
+  "0xdb9eb226f658f39a8a998e278f195ea5780fe228": {
+    "label": "Source",
+    "category": "Source"
+  },
+  "0xea3d87502535d64f9a3d20611b92511167501173": {
+    "label": "Branch A",
+    "category": "Intermediate"
+  },
+  "0xdb972cbd9c88a518551d3826a8d30d58624d7c0e": {
+    "label": "Branch B",
+    "category": "Intermediate"
+  },
+  "0xefb4b0fde24190140dd0c811bfddc0382c25a1e7": {
+    "label": "Branch C",
+    "category": "Intermediate"
+  },
+  "0x3f56f075484b2a85bc556b03120157d05d2ecb66": {
+    "label": "Destination",
+    "category": "Destination"
+  }
+}

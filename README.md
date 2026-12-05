@@ -3,6 +3,13 @@
 Read-only Python tools for exporting and analyzing public QANplatform blockchain
 data. Independent community project; not an official QANplatform SDK.
 
+![Recorded QAN TestNet transactions: one source, three branches and a shared destination](examples/images/testnet-flow.png)
+
+Six successful transactions form three chronological paths over 18 seconds on
+QAN TestNet. Each arrow represents a recorded transaction of 0.0005 native units.
+[Explore the visual examples](examples/README.md) for readable graphs, exact
+ranges and downloadable HTML files that open locally without installation.
+
 ## Features
 
 - Export top-level transactions from an inclusive block range or the last N blocks.
@@ -78,8 +85,8 @@ See [export formats](docs/export-schema.md) and
 For wallet report fields and counting rules, see [wallet activity](docs/wallet.md).
 See [transaction graphs and analysis](docs/graph.md), [transaction patterns](docs/patterns.md)
 and [local HTML artifacts](docs/html.md) for CLI and Python semantics.
-[Reproducible examples](examples/README.md) include a synthetic investigation
-dataset and small recorded TestNet samples.
+[Visual examples](examples/README.md) demonstrate recorded TestNet fund flows,
+dispersion and consolidation, with commands to reproduce each view.
 
 ## Development
 

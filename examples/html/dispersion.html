@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'"
+  />
+  <title>Transaction graph · QAN Community Tools</title>
+  <style>
+    * {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #253447;
+  background: #f6f8fa;
+  font:
+    13px system-ui,
+    sans-serif;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #c9d2dc;
+  border-radius: 4px;
+  padding: 7px 10px;
+  color: #24374a;
+}
+button:hover {
+  background: #edf3f7;
+}
+input,
+select {
+  width: 100%;
+  border: 1px solid #c7d0da;
+  border-radius: 3px;
+  padding: 7px;
+  background: white;
+  color: #24374a;
+}
+input:focus,
+select:focus,
+button:focus {
+  outline: 2px solid #5b88af;
+  outline-offset: 1px;
+}
+header {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  background: #fff;
+  border-bottom: 1px solid #d5dde5;
+}
+h1 {
+  font-size: 15px;
+  letter-spacing: 0.1px;
+  margin: 0;
+}
+header span {
+  color: #607185;
+}
+header .tools {
+  margin-left: auto;
+  display: flex;
+  gap: 7px;
+}
+.layout {
+  height: calc(100vh - 56px);
+  display: grid;
+  grid-template-columns: 220px minmax(300px, 1fr) 300px;
+}
+aside {
+  background: white;
+  padding: 16px;
+  overflow: auto;
+}
+#controls {
+  border-right: 1px solid #d5dde5;
+}
+#details {
+  border-left: 1px solid #d5dde5;
+}
+h2 {
+  font-size: 13px;
+  margin: 0 0 14px;
+}
+label {
+  display: block;
+  color: #536478;
+  font-size: 12px;
+  margin: 12px 0 5px;
+}
+.search-row {
+  display: flex;
+  gap: 4px;
+}
+.search-row input {
+  min-width: 0;
+}
+.hint {
+  font-size: 11px;
+  color: #6b7989;
+  line-height: 1.55;
+}
+.error {
+  color: #b33434;
+  min-height: 16px;
+  font-size: 11px;
+  margin: 7px 0;
+}
+.divider {
+  border: 0;
+  border-top: 1px solid #e1e6eb;
+  margin: 18px 0;
+}
+main {
+  position: relative;
+  overflow: hidden;
+}
+#canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#canvas.panning {
+  cursor: grabbing;
+}
+.edge {
+  fill: none;
+  stroke: #8b9aaa;
+  opacity: 0.62;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+.edge:hover {
+  stroke: #27587e;
+  opacity: 1;
+}
+.node {
+  cursor: pointer;
+}
+.node text {
+  font-size: 11px;
+  fill: #3d5064;
+  paint-order: stroke;
+  stroke: #f6f8fa;
+  stroke-width: 3px;
+  pointer-events: none;
+}
+.node shape {
+  stroke: #fff;
+}
+#summary {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  color: #596b7d;
+  font-size: 12px;
+  pointer-events: none;
+}
+#navigation {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  color: #718094;
+  font-size: 11px;
+  pointer-events: none;
+}
+#empty {
+  position: absolute;
+  top: 45%;
+  left: 10%;
+  right: 10%;
+  text-align: center;
+  color: #687b8e;
+  pointer-events: none;
+}
+dl {
+  margin: 0;
+}
+dt {
+  font-size: 11px;
+  color: #6b7b8b;
+  margin-top: 12px;
+}
+dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.mono {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+}
+a {
+  color: #285d88;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+.tx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+.tx-list button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  font:
+    10px ui-monospace,
+    monospace;
+  padding: 7px;
+}
+.status {
+  font-weight: 600;
+}
+.success {
+  color: #2e6a58;
+}
+.failed {
+  color: #b54040;
+}
+.unknown {
+  color: #8f712d;
+}
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+#origin {
+  font-size: 11px;
+  color: #8a642c;
+}
+#coverage dd {
+  font-size: 12px;
+}
+.selection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.selection-heading h2 {
+  margin: 0;
+}
+.small {
+  padding: 4px 7px;
+  font-size: 11px;
+}
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: 190px minmax(260px, 1fr) 250px;
+  }
+  aside {
+    padding: 12px;
+  }
+  header {
+    padding: 0 12px;
+  }
+}
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: 170px minmax(260px, 1fr);
+  }
+  #details {
+    position: absolute;
+    right: 10px;
+    top: 65px;
+    width: 250px;
+    max-height: 70vh;
+    border: 1px solid #cbd6df;
+    z-index: 2;
+    display: none;
+  }
+  #details.active {
+    display: block;
+  }
+  header span {
+    display: none;
+  }
+}
+
+  </style>
+  <header>
+    <h1>Transaction graph</h1>
+    <span id="network"></span><span id="origin"></span>
+    <div class="tools">
+      <button id="fit">Fit graph</button
+      ><button id="reset">Reset filters</button
+      ><button id="download">Dataset JSON</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside id="controls">
+      <h2>View and filters</h2>
+      <label for="search">Address or analyst label</label>
+      <div class="search-row">
+        <input
+          id="search"
+          type="search"
+          placeholder="Full address or label"
+          aria-label="Address or analyst label"
+        /><button id="find">Find</button>
+      </div>
+      <div id="search-result" class="hint" aria-live="polite"></div>
+      <label for="mode">Transactions</label
+      ><select id="mode">
+        <option value="individual">Individual transactions</option>
+        <option value="aggregated">Aggregated address pairs</option>
+      </select>
+      <label for="minimum">Minimum requested native value</label
+      ><input id="minimum" value="0" inputmode="decimal" maxlength="128" />
+      <label for="from-time">From UTC (inclusive)</label
+      ><input id="from-time" type="datetime-local" step="1" />
+      <label for="to-time">To UTC (exclusive)</label
+      ><input id="to-time" type="datetime-local" step="1" />
+      <label for="status">Execution status</label
+      ><select id="status">
+        <option value="any">All statuses</option>
+        <option value="success">Success</option>
+        <option value="failed">Failed</option>
+        <option value="unknown">Unknown</option>
+      </select>
+      <label for="category">Focus category</label
+      ><select id="category">
+        <option value="">All categories</option>
+      </select>
+      <label for="size">Node size</label
+      ><select id="size">
+        <option value="count">Transaction count</option>
+        <option value="uniform">Uniform</option>
+        <option value="value">Successful value</option>
+      </select>
+      <label for="weight">Edge width</label
+      ><select id="weight">
+        <option value="uniform">Uniform</option>
+        <option value="count">Transaction count</option>
+        <option value="value">Successful value</option>
+      </select>
+      <div id="error" class="error" role="status"></div>
+      <hr class="divider" />
+      <h2>Dataset coverage</h2>
+      <dl id="coverage"></dl>
+      <p class="hint">
+        Circles: addresses<br />Squares: creation-receipt contracts
+      </p>
+    </aside>
+    <main>
+      <div id="summary" aria-live="polite"></div>
+      <svg id="canvas" aria-label="Directed transaction graph">
+        <defs>
+          <marker
+            id="arrow"
+            viewBox="0 0 8 6"
+            refX="7"
+            refY="3"
+            markerWidth="8"
+            markerHeight="6"
+            orient="auto-start-reverse"
+            markerUnits="userSpaceOnUse"
+          >
+            <path d="M0,0 L7,3 L0,6 Z" fill="#6b8093"></path>
+          </marker>
+        </defs>
+        <g id="scene"></g>
+      </svg>
+      <div id="empty" hidden>No transactions match these filters.</div>
+      <div id="navigation">
+        Drag background to pan · Scroll to zoom · Select a node or edge for
+        details
+      </div>
+    </main>
+    <aside id="details">
+      <div class="selection-heading">
+        <h2 id="detail-title">Selection</h2>
+        <button id="clear" class="small">Clear</button>
+      </div>
+      <div id="detail-body">
+        <p class="hint">Select an address or transaction.</p>
+      </div>
+    </aside>
+  </div>
+  <script id="graph-data" type="application/json">
+    {"metadata": {"analysis": "dispersion", "asset_id": "native:1121", "chain_id": 1121, "dataset": {"chain_changed": false, "chain_id": 1121, "complete": true, "end_block_hash": "0xc35636f070ff54c3429b39bf5becf520e71de2152e4412c1747b036b0f44b8e3", "errors": [], "filters": {"addresses": [], "direction": "any", "status": "any"}, "finished_at_utc": "2026-12-05T13:42:59.802253Z", "interrupted": false, "missing_blocks": [], "missing_receipts": [], "native_decimals": 18, "network": "QAN TestNet", "rate_limited": false, "requested_range": {"from_block": 3072768, "inclusive": true, "to_block": 3072809}, "result_count": 976, "rpc_url": "https://rpc-testnet.qanplatform.com", "scanned_blocks": [3072768, 3072769, 3072770, 3072771, 3072772, 3072773, 3072774, 3072775, 3072776, 3072777, 3072778, 3072779, 3072780, 3072781, 3072782, 3072783, 3072784, 3072785, 3072786, 3072787, 3072788, 3072789, 3072790, 3072791, 3072792, 3072793, 3072794, 3072795, 3072796, 3072797, 3072798, 3072799, 3072800, 3072801, 3072802, 3072803, 3072804, 3072805, 3072806, 3072807, 3072808, 3072809], "schema_version": 1, "scope": "top-level transactions only; no token transfers, logs or internal execution", "started_at_utc": "2026-12-05T13:42:58.709087Z", "tool_version": "0.1.0.dev0"}, "edge_count": 3, "graph_schema_version": 1, "individual_edge_count": 3, "native_decimals": 18, "network": "QAN TestNet", "node_count": 4, "parameters": {"direction": "outgoing", "max_depth": 1, "max_edges": 5000, "max_nodes": 1000, "max_paths": 1000, "max_results": 1000, "max_states": 20000, "max_window_transactions": 50000, "min_counterparties": 3, "min_repeats": 2, "min_value_atomic": "1", "window_seconds": 30}, "representation": "individual", "search_complete": true, "selections": [{"exclude": [], "from_block": 3072788, "from_time": null, "min_value_atomic": "1", "status": "success", "to_block": 3072791, "to_time": null}, {"exclude": [], "from_block": null, "from_time": null, "min_value_atomic": "1", "status": "success", "to_block": null, "to_time": null}, {"exclude": [], "from_block": null, "from_time": null, "min_value_atomic": "0", "status": "any", "to_block": null, "to_time": null}], "source_truncated": false, "transaction_count": 3, "truncated": false, "truncation_reasons": [], "unmatched_label_addresses": ["0x3f56f075484b2a85bc556b03120157d05d2ecb66"], "unresolved_transaction_hashes": []}, "nodes": [{"address": "0xdb972cbd9c88a518551d3826a8d30d58624d7c0e", "category": "Intermediate", "kind": "address", "label": "Branch B", "label_source": "analyst"}, {"address": "0xdb9eb226f658f39a8a998e278f195ea5780fe228", "category": "Source", "kind": "address", "label": "Source", "label_source": "analyst"}, {"address": "0xea3d87502535d64f9a3d20611b92511167501173", "category": "Intermediate", "kind": "address", "label": "Branch A", "label_source": "analyst"}, {"address": "0xefb4b0fde24190140dd0c811bfddc0382c25a1e7", "category": "Intermediate", "kind": "address", "label": "Branch C", "label_source": "analyst"}], "transactions": [{"activity_type": "top_level_transaction", "asset_id": "native:1121", "block_hash": "0xf3e4a87fc0e7a00c132d55813827253c4bb8789ce49cc6daae9908365ed93de4", "block_number": 3072788, "contract_address": null, "effective_gas_price_atomic": "1203679854", "fee_atomic": "25277276934000", "fee_native": "0.000025277276934000", "gas_used": 21000, "input_data": "0x", "recipient": "0xea3d87502535d64f9a3d20611b92511167501173", "sender": "0xdb9eb226f658f39a8a998e278f195ea5780fe228", "source": "0xdb9eb226f658f39a8a998e278f195ea5780fe228", "status": "success", "successful_value_atomic": "500000000000000", "target": "0xea3d87502535d64f9a3d20611b92511167501173", "timestamp_utc": "2026-09-05T11:45:20Z", "transaction_hash": "0x6ed49985eb85d781db3104a91824efb654b31a6222e0dc44d9db2dd6c84c5f09", "transaction_index": 15, "value_atomic": "500000000000000", "value_native": "0.000500000000000000"}, {"activity_type": "top_level_transaction", "asset_id": "native:1121", "block_hash": "0xf3e4a87fc0e7a00c132d55813827253c4bb8789ce49cc6daae9908365ed93de4", "block_number": 3072788, "contract_address": null, "effective_gas_price_atomic": "337030647380", "fee_atomic": "7077643594980000", "fee_native": "0.007077643594980000", "gas_used": 21000, "input_data": "0x", "recipient": "0xdb972cbd9c88a518551d3826a8d30d58624d7c0e", "sender": "0xdb9eb226f658f39a8a998e278f195ea5780fe228", "source": "0xdb9eb226f658f39a8a998e278f195ea5780fe228", "status": "success", "successful_value_atomic": "500000000000000", "target": "0xdb972cbd9c88a518551d3826a8d30d58624d7c0e", "timestamp_utc": "2026-09-05T11:45:20Z", "transaction_hash": "0x870a576a4575ceaf7cb94384d985045c719fef4b0147babefcf6a55c36166b5a", "transaction_index": 16, "value_atomic": "500000000000000", "value_native": "0.000500000000000000"}, {"activity_type": "top_level_transaction", "asset_id": "native:1121", "block_hash": "0xf3e4a87fc0e7a00c132d55813827253c4bb8789ce49cc6daae9908365ed93de4", "block_number": 3072788, "contract_address": null, "effective_gas_price_atomic": "337030647380", "fee_atomic": "7077643594980000", "fee_native": "0.007077643594980000", "gas_used": 21000, "input_data": "0x", "recipient": "0xefb4b0fde24190140dd0c811bfddc0382c25a1e7", "sender": "0xdb9eb226f658f39a8a998e278f195ea5780fe228", "source": "0xdb9eb226f658f39a8a998e278f195ea5780fe228", "status": "success", "successful_value_atomic": "500000000000000", "target": "0xefb4b0fde24190140dd0c811bfddc0382c25a1e7", "timestamp_utc": "2026-09-05T11:45:20Z", "transaction_hash": "0xb277d263cf140d40091fb36f831a997a6c8f034ff4aff828d170e7888d85b965", "transaction_index": 17, "value_atomic": "500000000000000", "value_native": "0.000500000000000000"}], "viewer": {"address_url": "https://testnet.qanscan.com/address/", "allow_explorer": true, "initial_mode": "individual", "transaction_url": "https://testnet.qanscan.com/tx/"}}
+  </script>
+  <script>
+    "use strict";
+const data = JSON.parse(document.getElementById("graph-data").textContent);
+const $ = (id) => document.getElementById(id),
+  NS = "http://www.w3.org/2000/svg";
+const svg = $("canvas"),
+  scene = $("scene"),
+  nodeMap = new Map(data.nodes.map((n) => [n.address, n]));
+const incidentAddresses = new Set(
+  data.transactions.flatMap((r) => [r.source, r.target].filter(Boolean)),
+);
+const isolatedNodes = data.nodes.filter((n) => !incidentAddresses.has(n.address));
+const categories = [
+  ...new Set(data.nodes.map((n) => n.category).filter(Boolean)),
+].sort();
+const palette = ["#688fac", "#6b9b91", "#9b87ad", "#b59368", "#7e94b1"];
+const positions = new Map(),
+  camera = { x: 0, y: 0, k: 1 };
+let visibleRows = [],
+  edges = [],
+  activeNodes = [],
+  selection = null,
+  drag = null,
+  initial = true;
+function el(tag, attrs = {}, text = null) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+  if (text !== null) n.textContent = text;
+  return n;
+}
+function text(tag, value, className = "") {
+  const n = document.createElement(tag);
+  n.textContent = value;
+  if (className) n.className = className;
+  return n;
+}
+function field(parent, name, value, link = null) {
+  parent.append(text("dt", name));
+  const dd = text("dd", "");
+  if (link && data.viewer.allow_explorer) {
+    const a = text("a", value, "mono");
+    a.href = link;
+    a.target = "_blank";
+    a.rel = "noreferrer noopener";
+    dd.append(a);
+  } else {
+    dd.textContent = value === null ? "Unavailable" : String(value);
+  }
+  parent.append(dd);
+  return dd;
+}
+function native(v) {
+  const n = BigInt(v),
+    s = n.toString().padStart(19, "0");
+  return s.slice(0, -18) + "." + s.slice(-18);
+}
+function amount(v) {
+  const m = v.trim().match(/^(\d+)(?:\.(\d{0,18}))?$/);
+  if (!m)
+    throw Error("Use a nonnegative amount with at most 18 decimal places.");
+  return BigInt(m[1]) * 10n ** 18n + BigInt((m[2] || "").padEnd(18, "0"));
+}
+function short(v) {
+  return v.slice(0, 8) + "…" + v.slice(-6);
+}
+function transform() {
+  scene.setAttribute(
+    "transform",
+    "translate(" + camera.x + "," + camera.y + ") scale(" + camera.k + ")",
+  );
+}
+function fit() {
+  if (!activeNodes.length) return;
+  const xs = activeNodes.map((n) => positions.get(n.address).x),
+    ys = activeNodes.map((n) => positions.get(n.address).y);
+  const loX = Math.min(...xs) - 85,
+    hiX = Math.max(...xs) + 85,
+    loY = Math.min(...ys) - 85,
+    hiY = Math.max(...ys) + 85;
+  camera.k = Math.min(
+    2,
+    (svg.clientWidth - 60) / (hiX - loX),
+    (svg.clientHeight - 85) / (hiY - loY),
+  );
+  camera.x = svg.clientWidth / 2 - ((loX + hiX) / 2) * camera.k;
+  camera.y = svg.clientHeight / 2 - ((loY + hiY) / 2) * camera.k;
+  transform();
+}
+function rank(values) {
+  const sorted = [...new Set(values.map(String))].sort((a, b) =>
+    BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0,
+  );
+  return new Map(sorted.map((v, i) => [v, i / Math.max(1, sorted.length - 1)]));
+}
+function layout() {
+  const n = data.nodes.length;
+  if (!n) return;
+  const degree = new Map(data.nodes.map((n) => [n.address, 0]));
+  for (const row of data.transactions) {
+    degree.set(row.source, (degree.get(row.source) || 0) + 1);
+    if (row.target) degree.set(row.target, (degree.get(row.target) || 0) + 1);
+  }
+  const ordered = [...data.nodes].sort(
+    (a, b) =>
+      degree.get(b.address) - degree.get(a.address) ||
+      (a.address < b.address ? -1 : 1),
+  );
+  positions.set(ordered[0].address, { x: 0, y: 0 });
+  for (let i = 1; i < n; i++) {
+    const ring = Math.floor((i - 1) / 24) + 1,
+      index = (i - 1) % 24,
+      count = Math.min(24, n - 1 - (ring - 1) * 24),
+      angle = (index / count) * Math.PI * 2 - Math.PI / 2;
+    positions.set(ordered[i].address, {
+      x: Math.cos(angle) * ring * 240,
+      y: Math.sin(angle) * ring * 240,
+    });
+  }
+}
+function filterRows() {
+  const minimum = amount($("minimum").value || "0");
+  const from = $("from-time").value
+      ? Date.parse($("from-time").value + "Z")
+      : -Infinity,
+    to = $("to-time").value ? Date.parse($("to-time").value + "Z") : Infinity;
+  if (from >= to)
+    throw Error("The UTC interval must have a positive duration.");
+  const status = $("status").value,
+    category = $("category").value;
+  return data.transactions.filter(
+    (row) =>
+      BigInt(row.value_atomic) >= minimum &&
+      Date.parse(row.timestamp_utc) >= from &&
+      Date.parse(row.timestamp_utc) < to &&
+      (status === "any" || (row.status || "unknown") === status) &&
+      (!category ||
+        nodeMap.get(row.source)?.category === category ||
+        nodeMap.get(row.target)?.category === category),
+  );
+}
+function buildEdges(rows) {
+  if ($("mode").value === "individual")
+    return rows
+      .filter((r) => r.target !== null)
+      .map((r) => ({
+        key: r.transaction_hash,
+        source: r.source,
+        target: r.target,
+        rows: [r],
+        count: 1,
+        value: r.status === "success" ? BigInt(r.value_atomic) : 0n,
+      }));
+  const groups = new Map();
+  for (const row of rows) {
+    if (row.target === null) continue;
+    const key = row.source + ">" + row.target;
+    if (!groups.has(key))
+      groups.set(key, {
+        key,
+        source: row.source,
+        target: row.target,
+        rows: [],
+        count: 0,
+        value: 0n,
+      });
+    const e = groups.get(key);
+    e.rows.push(row);
+    e.count++;
+    if (row.status === "success") e.value += BigInt(row.value_atomic);
+  }
+  return [...groups.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+}
+function showTransaction(row) {
+  $("details").classList.add("active");
+  $("detail-title").textContent = "Individual transaction";
+  const body = $("detail-body");
+  body.replaceChildren();
+  const dl = text("dl", "");
+  body.append(dl);
+  field(
+    dl,
+    "Transaction hash",
+    row.transaction_hash,
+    data.viewer.transaction_url + row.transaction_hash,
+  );
+  field(dl, "Status", row.status || "Unknown").className =
+    "status " + (row.status || "unknown");
+  field(dl, "Source", row.source, data.viewer.address_url + row.source);
+  field(
+    dl,
+    "Destination",
+    row.target,
+    row.target ? data.viewer.address_url + row.target : null,
+  );
+  field(
+    dl,
+    "Block / transaction index",
+    row.block_number +
+      " / " +
+      (row.transaction_index === null ? "Unavailable" : row.transaction_index),
+  );
+  field(dl, "Block hash", row.block_hash).className = "mono";
+  field(dl, "UTC timestamp", row.timestamp_utc);
+  field(dl, "Requested native value", row.value_native);
+  field(dl, "Requested atomic value", row.value_atomic).className = "mono";
+  field(
+    dl,
+    "Successful atomic value",
+    row.status === "success" ? row.value_atomic : null,
+  );
+  field(dl, "Transaction fee (native)", row.fee_native);
+  field(dl, "Gas used", row.gas_used);
+  field(dl, "Effective gas price (atomic)", row.effective_gas_price_atomic);
+  field(dl, "Asset", row.asset_id);
+  field(dl, "Input data", row.input_data).className = "mono";
+  if (row.contract_address)
+    field(
+      dl,
+      "Created contract",
+      row.contract_address,
+      data.viewer.address_url + row.contract_address,
+    );
+}
+function transactionList(parent, rows) {
+  const list = text("div", "", "tx-list");
+  for (const row of rows) {
+    const button = text("button", row.transaction_hash);
+    button.onclick = () => showTransaction(row);
+    list.append(button);
+  }
+  parent.append(list);
+}
+function selectEdge(edge) {
+  selection = { type: "edge", key: edge.key };
+  highlight();
+  if (edge.rows.length === 1 && $("mode").value === "individual") {
+    showTransaction(edge.rows[0]);
+    return;
+  }
+  $("details").classList.add("active");
+  $("detail-title").textContent = "Aggregated address pair";
+  const body = $("detail-body");
+  body.replaceChildren();
+  const dl = text("dl", "");
+  body.append(dl);
+  field(dl, "Source", edge.source, data.viewer.address_url + edge.source);
+  field(dl, "Destination", edge.target, data.viewer.address_url + edge.target);
+  field(dl, "Transactions", edge.count);
+  field(dl, "Successful native value", native(edge.value));
+  field(
+    dl,
+    "Requested native value",
+    native(edge.rows.reduce((s, r) => s + BigInt(r.value_atomic), 0n)),
+  );
+  const fees = edge.rows.filter((r) => r.fee_atomic !== null);
+  field(
+    dl,
+    "Known fees (native)",
+    native(fees.reduce((s, r) => s + BigInt(r.fee_atomic), 0n)),
+  );
+  field(dl, "Unknown fee count", edge.count - fees.length);
+  field(
+    dl,
+    "Success / failed / unknown",
+    edge.rows.filter((r) => r.status === "success").length +
+      " / " +
+      edge.rows.filter((r) => r.status === "failed").length +
+      " / " +
+      edge.rows.filter((r) => r.status === null).length,
+  );
+  body.append(text("h2", "Individual transaction references"));
+  transactionList(body, edge.rows);
+}
+function selectNode(id) {
+  selection = { type: "node", key: id };
+  highlight();
+  $("details").classList.add("active");
+  const node = nodeMap.get(id),
+    rows = visibleRows.filter((r) => r.source === id || r.target === id);
+  $("detail-title").textContent =
+    node.kind === "contract" ? "Contract address" : "Address";
+  const body = $("detail-body");
+  body.replaceChildren();
+  const dl = text("dl", "");
+  body.append(dl);
+  field(dl, "Address", id, data.viewer.address_url + id);
+  if (node.label) field(dl, "Analyst label", node.label);
+  if (node.category) field(dl, "Analyst category", node.category);
+  field(dl, "Matching transactions", rows.length);
+  field(
+    dl,
+    "Successful / failed / unknown",
+    rows.filter((r) => r.status === "success").length +
+      " / " +
+      rows.filter((r) => r.status === "failed").length +
+      " / " +
+      rows.filter((r) => r.status === null).length,
+  );
+  body.append(text("h2", "Transaction references"));
+  transactionList(body, rows);
+}
+function clearSelection() {
+  selection = null;
+  $("details").classList.remove("active");
+  $("detail-title").textContent = "Selection";
+  $("detail-body").replaceChildren(
+    text("p", "Select an address or transaction.", "hint"),
+  );
+  highlight();
+}
+function highlight() {
+  for (const element of scene.querySelectorAll("[data-edge]")) {
+    const e = edges[Number(element.dataset.edge)];
+    const match =
+      !selection ||
+      (selection.type === "edge"
+        ? e.key === selection.key
+        : e.source === selection.key || e.target === selection.key);
+    element.style.opacity = match ? ".78" : ".08";
+  }
+  for (const element of scene.querySelectorAll("[data-node]")) {
+    const id = element.dataset.node;
+    let match =
+      !selection || (selection.type === "node" && id === selection.key);
+    if (selection?.type === "node")
+      match =
+        match ||
+        edges.some(
+          (e) =>
+            (e.source === selection.key && e.target === id) ||
+            (e.target === selection.key && e.source === id),
+        );
+    if (selection?.type === "edge") {
+      const e = edges.find((e) => e.key === selection.key);
+      match = e && (e.source === id || e.target === id);
+    }
+    element.style.opacity = match ? "1" : ".22";
+  }
+}
+function render() {
+  try {
+    visibleRows = filterRows();
+    $("error").textContent = "";
+  } catch (error) {
+    $("error").textContent = error.message;
+    return;
+  }
+  edges = buildEdges(visibleRows);
+  const ids = new Set(
+    visibleRows.flatMap((r) => (r.target ? [r.source, r.target] : [r.source])),
+  );
+  for (const n of isolatedNodes)
+    if (!$("category").value || n.category === $("category").value)
+      ids.add(n.address);
+  activeNodes = data.nodes.filter((n) => ids.has(n.address));
+  const counts = new Map(activeNodes.map((n) => [n.address, 0])),
+    values = new Map(activeNodes.map((n) => [n.address, 0n]));
+  for (const row of visibleRows) {
+    for (const id of new Set([row.source, row.target].filter(Boolean))) {
+      counts.set(id, (counts.get(id) || 0) + 1);
+      if (row.status === "success")
+        values.set(id, (values.get(id) || 0n) + BigInt(row.value_atomic));
+    }
+  }
+  const sizeRank = rank(
+    activeNodes.map((n) =>
+      $("size").value === "value"
+        ? values.get(n.address)
+        : counts.get(n.address),
+    ),
+  );
+  const radii = new Map(
+    activeNodes.map((n) => [
+      n.address,
+      $("size").value === "uniform"
+        ? 9
+        : 8 +
+          sizeRank.get(
+            String(
+              $("size").value === "value"
+                ? values.get(n.address)
+                : counts.get(n.address),
+            ),
+          ) *
+            11,
+    ]),
+  );
+  const edgeRank = rank(
+    edges.map((e) => ($("weight").value === "value" ? e.value : e.count)),
+  );
+  scene.replaceChildren();
+  const pairs = new Map();
+  for (const e of edges) {
+    const key = e.source + ">" + e.target;
+    if (!pairs.has(key)) pairs.set(key, []);
+    pairs.get(key).push(e);
+  }
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i],
+      a = positions.get(e.source),
+      b = positions.get(e.target),
+      group = pairs.get(e.source + ">" + e.target),
+      index = group.indexOf(e);
+    let path;
+    if (e.source === e.target) {
+      const r = radii.get(e.source),
+        lift = 40 + (index % 9) * 7;
+      path =
+        "M" +
+        (a.x + r) +
+        "," +
+        a.y +
+        " C" +
+        (a.x + lift) +
+        "," +
+        (a.y - lift * 2) +
+        " " +
+        (a.x - lift) +
+        "," +
+        (a.y - lift * 2) +
+        " " +
+        (a.x - r) +
+        "," +
+        a.y;
+    } else {
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        length = Math.hypot(dx, dy) || 1,
+        ux = dx / length,
+        uy = dy / length,
+        startR = radii.get(e.source) + 2,
+        endR = radii.get(e.target) + 10,
+        offset =
+          ((index % 9) - 4) * 5 +
+          (pairs.has(e.target + ">" + e.source) ? 18 : 0);
+      path =
+        "M" +
+        (a.x + ux * startR) +
+        "," +
+        (a.y + uy * startR) +
+        " Q" +
+        ((a.x + b.x) / 2 - uy * offset) +
+        "," +
+        ((a.y + b.y) / 2 + ux * offset) +
+        " " +
+        (b.x - ux * endR) +
+        "," +
+        (b.y - uy * endR);
+    }
+    const width =
+      $("weight").value === "uniform"
+        ? 1.5
+        : 1.2 +
+          edgeRank.get(
+            String($("weight").value === "value" ? e.value : e.count),
+          ) *
+            4;
+    const p = el("path", {
+      d: path,
+      class: "edge",
+      "data-edge": i,
+      "stroke-width": width,
+      "marker-end": "url(#arrow)",
+    });
+    if (e.rows.every((r) => r.status === "failed")) {
+      p.style.stroke = "#b66b6b";
+      p.style.strokeDasharray = "5 4";
+    }
+    p.append(
+      el(
+        "title",
+        {},
+        e.count + " transaction(s) · successful value " + native(e.value),
+      ),
+    );
+    p.addEventListener("click", (event) => {
+      event.stopPropagation();
+      selectEdge(e);
+    });
+    scene.append(p);
+  }
+  for (const n of activeNodes) {
+    const p = positions.get(n.address),
+      r = radii.get(n.address),
+      g = el("g", {
+        "data-node": n.address,
+        transform: "translate(" + p.x + "," + p.y + ")",
+        class: "node",
+        tabindex: 0,
+        role: "button",
+        "aria-label": n.address,
+      });
+    const fill = n.category
+      ? palette[(categories.indexOf(n.category) + 1) % palette.length]
+      : palette[0];
+    g.append(
+      n.kind === "contract"
+        ? el("rect", {
+            x: -r,
+            y: -r,
+            width: r * 2,
+            height: r * 2,
+            rx: 3,
+            fill,
+            stroke: "white",
+            "stroke-width": 2,
+          })
+        : el("circle", { r, fill, stroke: "white", "stroke-width": 2 }),
+    );
+    g.append(el("title", {}, n.address + (n.label ? " · " + n.label : "")));
+    g.append(
+      el(
+        "text",
+        { y: r + 16, "text-anchor": "middle" },
+        n.label || short(n.address),
+      ),
+    );
+    g.addEventListener("click", (event) => {
+      event.stopPropagation();
+      selectNode(n.address);
+    });
+    g.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectNode(n.address);
+      }
+    });
+    scene.append(g);
+  }
+  $("summary").textContent =
+    activeNodes.length +
+    " addresses · " +
+    visibleRows.length +
+    " transactions · " +
+    edges.length +
+    ($("mode").value === "aggregated"
+      ? " aggregated pairs"
+      : " individual edges");
+  $("empty").hidden = activeNodes.length !== 0;
+  clearSelection();
+  if (initial) {
+    fit();
+    initial = false;
+  }
+}
+function find() {
+  const q = $("search").value.trim().toLowerCase();
+  if (!q) return;
+  const matches = activeNodes.filter(
+    (n) => n.address.includes(q) || (n.label || "").toLowerCase().includes(q),
+  );
+  $("search-result").textContent = matches.length
+    ? matches.length + " matching address(es)"
+    : "No matching address in this view";
+  if (matches.length) {
+    const n = matches[0],
+      p = positions.get(n.address);
+    camera.k = 1.5;
+    camera.x = svg.clientWidth / 2 - p.x * camera.k;
+    camera.y = svg.clientHeight / 2 - p.y * camera.k;
+    transform();
+    selectNode(n.address);
+  }
+}
+for (const category of categories) {
+  const option = text("option", category);
+  option.value = category;
+  $("category").append(option);
+}
+$("network").textContent = data.metadata.network;
+$("origin").textContent = (data.metadata.dataset.data_origin || "").includes(
+  "synthetic",
+)
+  ? "Synthetic example"
+  : "";
+$("mode").value = data.viewer.initial_mode;
+const coverage = $("coverage"),
+  dataset = data.metadata.dataset;
+field(
+  coverage,
+  "Blocks (inclusive)",
+  dataset.requested_range.from_block + "–" + dataset.requested_range.to_block,
+);
+field(coverage, "Collection", dataset.complete ? "Complete" : "Incomplete");
+field(
+  coverage,
+  "Scanned / missing blocks",
+  dataset.scanned_blocks.length + " / " + (dataset.missing_blocks || []).length,
+);
+field(coverage, "Missing receipts", (dataset.missing_receipts || []).length);
+if (data.metadata.truncated || data.metadata.source_truncated)
+  field(coverage, "Source selection", "Truncated search result");
+field(coverage, "Asset", data.metadata.asset_id);
+for (const id of [
+  "mode",
+  "from-time",
+  "to-time",
+  "status",
+  "category",
+  "size",
+  "weight",
+])
+  $(id).addEventListener("change", render);
+$("minimum").addEventListener("input", render);
+$("find").onclick = find;
+$("search").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") find();
+});
+$("fit").onclick = fit;
+$("clear").onclick = clearSelection;
+$("reset").onclick = () => {
+  $("minimum").value = "0";
+  $("from-time").value = "";
+  $("to-time").value = "";
+  $("status").value = "any";
+  $("category").value = "";
+  $("search").value = "";
+  $("search-result").textContent = "";
+  render();
+  fit();
+};
+$("download").onclick = () => {
+  const { viewer, ...dataset } = data;
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(dataset, null, 2)], { type: "application/json" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "transaction-graph.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+svg.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    const bounds = svg.getBoundingClientRect(),
+      x = event.clientX - bounds.left,
+      y = event.clientY - bounds.top,
+      k = Math.max(
+        0.15,
+        Math.min(6, camera.k * Math.exp(-event.deltaY * 0.001)),
+      );
+    camera.x = x - ((x - camera.x) / camera.k) * k;
+    camera.y = y - ((y - camera.y) / camera.k) * k;
+    camera.k = k;
+    transform();
+  },
+  { passive: false },
+);
+svg.addEventListener("pointerdown", (event) => {
+  if (event.target.closest("[data-node],[data-edge]")) return;
+  drag = {
+    x: event.clientX,
+    y: event.clientY,
+    cx: camera.x,
+    cy: camera.y,
+    moved: false,
+  };
+  svg.setPointerCapture(event.pointerId);
+  svg.classList.add("panning");
+});
+svg.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  const dx = event.clientX - drag.x,
+    dy = event.clientY - drag.y;
+  drag.moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 4;
+  camera.x = drag.cx + dx;
+  camera.y = drag.cy + dy;
+  transform();
+});
+svg.addEventListener("pointerup", () => {
+  if (drag && !drag.moved) clearSelection();
+  drag = null;
+  svg.classList.remove("panning");
+});
+new ResizeObserver(() => {
+  if (!initial) fit();
+}).observe(svg);
+layout();
+render();
+
+  </script>
+</html>

@@ -8,6 +8,8 @@ Open the resulting file directly in a modern browser with BigInt support. The fi
 contains its data, SVG renderer, styles and scripts; no server or external assets
 are needed. Explorer links navigate only when the analyst selects them.
 Explicitly synthetic datasets display their origin and omit explorer links.
+See the [recorded TestNet examples](../examples/README.md) for visual previews
+and ready-to-open HTML graphs.
 
 | Control | Behaviour |
 | --- | --- |

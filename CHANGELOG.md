@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add recorded TestNet flow, dispersion and consolidation examples with browser
+  screenshots, local HTML artifacts and reproducible commands.
+
 - Keep isolated addresses visible in mixed HTML graphs and show node-only results
   without an empty-transaction overlay.
 
