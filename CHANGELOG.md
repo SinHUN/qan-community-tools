@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Detect configurable dispersion/consolidation windows, multilevel branches,
+  subsequent convergence and repeated counterparty sets.
+
 - Add directed/temporal paths, common counterparties, connected components,
   centrality metrics and exact relationship/time-bucket aggregates.
 

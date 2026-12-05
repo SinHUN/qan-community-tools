@@ -125,3 +125,28 @@ Sampled betweenness uses seed 0. Exact closeness/betweenness defaults to a 5,000
 computational limit; the Python API can adjust it. Centrality values describe
 graph topology, not ownership or risk. Pair statistics retain self-transactions;
 centrality excludes them.
+
+## Dispersion and consolidation
+
+```console
+qan-tools graph dispersion --input transactions.json --window-seconds 3600 --min-counterparties 3 --max-depth 2 --output dispersion.json
+qan-tools graph consolidation --input transactions.json --window-seconds 3600 --min-counterparties 3 --max-depth 2 --output consolidation.json
+```
+
+`qan_tools.dispersion.analyze()` detects successful positive-value transactions
+from one source to multiple recipients, or multiple sources to one destination.
+Self-transactions and unresolved destinations are excluded. Window duration and
+the required number of counterparties are explicit parameters, not risk thresholds.
+
+Windows are half-open and anchored to distinct observed transaction times. At depth
+one, windows that only remove transactions from the previous window are omitted. Each event
+contains its addresses, hashes, direct-value statistics, time bounds and graph depth.
+Depth above one adds chronological branches and distinct-transaction statistics;
+outgoing events also identify subsequent convergence through multiple first-hop
+addresses. Cross-hop sums describe transaction values, not newly created value or
+the provenance of particular funds.
+
+Repeated patterns require the same focal address and counterparty set in
+nonoverlapping accepted windows (`--min-repeats`). Overlapping events can share
+transactions; the report-wide statistics deduplicate hashes. Result/window and
+traversal budgets explicitly mark truncated analysis.

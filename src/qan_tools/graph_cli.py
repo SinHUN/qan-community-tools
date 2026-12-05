@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from qan_tools import relationships
+from qan_tools import dispersion, relationships
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
 from qan_tools.graph import select
@@ -130,6 +130,19 @@ def register(commands):
     )
     command.add_argument("--bucket-seconds", type=int)
 
+    for action in ("dispersion", "consolidation"):
+        command = actions.add_parser(
+            action, help="windowed native-value distribution/consolidation"
+        )
+        input_arguments(command)
+        selection_arguments(command, minimum=1, status="success")
+        traversal_arguments(command)
+        command.add_argument("--window-seconds", type=int, required=True)
+        command.add_argument("--min-counterparties", type=int, required=True)
+        command.add_argument("--max-results", type=int, default=1000)
+        command.add_argument("--min-repeats", type=int, default=2)
+        command.add_argument("--max-window-transactions", type=int, default=50_000)
+
 
 def selection(args):
     return {
@@ -198,6 +211,20 @@ def run(args):
         elif args.graph_action == "centrality":
             report = relationships.centrality(
                 graph, metric=args.metric, sample_size=args.sample_size
+            )
+        elif args.graph_action in {"dispersion", "consolidation"}:
+            report = dispersion.analyze(
+                graph,
+                window_seconds=args.window_seconds,
+                min_counterparties=args.min_counterparties,
+                direction="outgoing"
+                if args.graph_action == "dispersion"
+                else "incoming",
+                min_value_atomic=args.min_value_atomic,
+                max_results=args.max_results,
+                min_repeats=args.min_repeats,
+                max_window_transactions=args.max_window_transactions,
+                **traversal(args),
             )
         else:
             report = relationships.frequency(
