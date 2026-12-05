@@ -77,3 +77,27 @@ Resource limits set `truncated` and a nonzero exit status. `max_depth` defines t
 query boundary, reported separately as `depth_limited`. Source completeness remains
 under `metadata.dataset`; `search_complete` refers only to the bounded local search.
 The same logic is available as `qan_tools.flow.trace(graph, ...)` in Python.
+
+## Graph exports
+
+```console
+qan-tools graph build --input transactions.json --format graphml --output graph.graphml
+qan-tools graph build --input transactions.json --format csv --output exports/graph
+qan-tools graph build --input transactions.json --aggregate --output graph.json
+```
+
+Create the `exports` directory before writing into it. Individual JSON preserves
+`metadata`, `nodes` and `transactions`; aggregated JSON also adds
+`aggregated_edges`, retaining the original transactions. Trace JSON can be read
+back as graph input, including its resource-limit provenance.
+
+CSV writes `.nodes.csv`, `.edges.csv`, `.unresolved.csv` and `.metadata.json` for
+the supplied prefix. Null destinations go into the unresolved table, rather than
+becoming artificial nodes. A pending metadata marker protects interrupted output
+replacement. Import identifiers and monetary columns as text.
+
+GraphML is compatible with NetworkX, Gephi and yEd. Monetary attributes are strings
+to avoid float/int64 coercion. Lists use JSON strings; `null_fields_json` preserves
+null attribute names. Original coverage is in the graph's `metadata_json`, and
+unresolved transactions in `unresolved_transactions_json`. No transaction is
+silently lost when an XML graph cannot represent a missing destination.

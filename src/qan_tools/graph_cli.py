@@ -6,7 +6,15 @@ from pathlib import Path
 
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
-from qan_tools.graph_io import read_graph, read_json
+from qan_tools.graph import select
+from qan_tools.graph_io import (
+    document,
+    read_graph,
+    read_json,
+    write_csv_tables,
+    write_graph_json,
+    write_graphml,
+)
 
 
 def input_arguments(command):
@@ -64,6 +72,18 @@ def register(commands):
         "--direction", choices=["outgoing", "incoming", "both"], default="outgoing"
     )
 
+    command = actions.add_parser(
+        "build", help="export an individual or aggregated transaction graph"
+    )
+    input_arguments(command)
+    selection_arguments(command)
+    command.add_argument("--format", choices=["json", "graphml", "csv"], default="json")
+    command.add_argument(
+        "--aggregate",
+        action="store_true",
+        help="group directed address pairs while retaining transaction references",
+    )
+
 
 def selection(args):
     return {
@@ -101,6 +121,8 @@ def run(args):
         max_nodes=args.node_limit,
         max_transactions=args.transaction_limit,
     )
+    if args.graph_action == "build":
+        return export_graph(args, select(graph, **selection(args)), protected)
     report = trace(
         graph,
         start_address=args.start_address,
@@ -119,9 +141,73 @@ def run(args):
     else:
         _atomic_write(args.output, write)
     metadata = report["metadata"]
-    complete = metadata["dataset"]["complete"] and metadata["search_complete"]
+    complete = (
+        metadata["dataset"]["complete"]
+        and metadata["search_complete"]
+        and not metadata.get("source_truncated")
+    )
     print(
         f"{'complete' if complete else 'INCOMPLETE'}: {len(report['addresses'])} addresses; {len(report['transactions'])} transactions; {len(report['paths'])} paths",
+        file=sys.stderr,
+    )
+    return 0 if complete else 2
+
+
+def export_graph(args, graph, protected):
+    from io import StringIO
+
+    from qan_tools.cli import _atomic_write
+
+    if args.format == "csv":
+        if args.output == "-":
+            raise QanError("CSV graph export requires a file prefix")
+        paths = [
+            Path(args.output + suffix)
+            for suffix in (
+                ".nodes.csv",
+                ".edges.csv",
+                ".unresolved.csv",
+                ".metadata.json",
+            )
+        ]
+        if any(path.resolve() in protected for path in paths):
+            raise QanError("CSV output paths must not overwrite graph input or labels")
+        buffers = [StringIO(newline="") for _ in range(3)]
+        write_csv_tables(graph, *buffers, aggregated=args.aggregate)
+        metadata = document(graph, aggregated=args.aggregate)["metadata"]
+        _atomic_write(
+            paths[3],
+            lambda stream: json.dump(
+                dict(metadata, output_write_pending=True),
+                stream,
+                indent=2,
+                allow_nan=False,
+            ),
+        )
+        for path, buffer in zip(paths, buffers):
+            _atomic_write(
+                path, lambda stream, buffer=buffer: stream.write(buffer.getvalue())
+            )
+        _atomic_write(
+            paths[3],
+            lambda stream: json.dump(metadata, stream, indent=2, allow_nan=False),
+        )
+    else:
+        writer = write_graphml if args.format == "graphml" else write_graph_json
+        if args.output == "-":
+            writer(graph, sys.stdout, aggregated=args.aggregate)
+        else:
+            _atomic_write(
+                args.output,
+                lambda stream: writer(graph, stream, aggregated=args.aggregate),
+            )
+    complete = (
+        graph.metadata["dataset"]["complete"]
+        and not graph.metadata.get("truncated")
+        and not graph.metadata.get("source_truncated")
+    )
+    print(
+        f"{'complete' if complete else 'INCOMPLETE'}: {len(graph.nodes)} nodes; {len(graph.transactions)} transactions; {args.format}",
         file=sys.stderr,
     )
     return 0 if complete else 2

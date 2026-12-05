@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Export individual/aggregated graphs as GraphML, JSON and CSV node/edge tables,
+  preserving large amounts, null destinations and source coverage.
+
 - Add bounded forward/backward chronological tracing from an address or transaction,
   with explicit resource limits, path states and coverage-aware CLI reports.
 

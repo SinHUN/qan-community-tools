@@ -27,6 +27,10 @@ exports/
 /transactions*.json
 /metadata.json
 /wallet*.json
+/graph*.json
+/graph*.graphml
+/graph*.csv
+/trace*.json
 *.tmp
 *.sqlite*
 *.db
