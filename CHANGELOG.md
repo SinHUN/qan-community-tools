@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add bounded forward/backward chronological tracing from an address or transaction,
+  with explicit resource limits, path states and coverage-aware CLI reports.
+
 - Add a shared transaction graph model with NetworkX interoperability, exact
   aggregation, explicit coverage and analyst-defined labels/categories.
 

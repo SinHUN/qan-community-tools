@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from qan_tools import __version__
+from qan_tools import __version__, graph_cli
 from qan_tools.core.cache import Cache
 from qan_tools.core.client import Client
 from qan_tools.core.errors import QanError
@@ -91,6 +91,7 @@ def parser():
     wallet.set_defaults(
         format="json", metadata_output=None, direction="any", status="any"
     )
+    graph_cli.register(commands)
     return root
 
 
@@ -120,6 +121,8 @@ def main(argv=None):
     root = parser()
     args = root.parse_args(argv)
     try:
+        if args.command == "graph":
+            return graph_cli.run(args)
         if args.command == "wallet" and not args.resume and not args.address:
             raise QanError(
                 "Wallet analysis requires --address (repeat for multiple addresses)"

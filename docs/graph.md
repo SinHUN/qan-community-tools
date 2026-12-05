@@ -47,3 +47,33 @@ amounts/fees and exceeded size limits instead of silently truncating data.
 Graph processing uses [NetworkX](https://networkx.org/) 3.6 without its optional
 scientific dependencies. Export collection and wallet calculations still use the
 standard library.
+
+## Chronological tracing
+
+```console
+qan-tools graph trace --input transactions.json --start-address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --direction outgoing --max-depth 3 --min-value-atomic 1 --output trace.json
+```
+
+Use `--start-transaction HASH` instead of an address to include a specific seed
+transaction. Incoming tracing walks backward; outgoing tracing walks forward.
+`both` explores those directions independently, without changing direction inside
+a path. Each returned path is in traversal order, including full transaction hashes.
+
+Transactions must be strictly ordered by block/index, with nondecreasing UTC time.
+Unknown indices do not establish order within one block. Addresses can recur in a
+path; a transaction cannot be reused. Every path prefix is returned, preserving
+distinct arrivals at the same address. Values are not allocated between account
+inflows and outflows: reachability does not identify which incoming funds paid for
+a later transaction.
+
+The default follows successful transactions with at least one atomic unit.
+`--status any --min-value-atomic 0` explores transaction relationships including
+zero-value calls and failed attempts; only successful values enter aggregate sums.
+Use `--from-block`, `--to-block`, `--from-time`, `--to-time` and repeated `--exclude`
+to narrow the existing dataset, without expanding its collection coverage.
+
+`--max-nodes`, `--max-edges`, `--max-paths` and `--max-states` bound exploration.
+Resource limits set `truncated` and a nonzero exit status. `max_depth` defines the
+query boundary, reported separately as `depth_limited`. Source completeness remains
+under `metadata.dataset`; `search_complete` refers only to the bounded local search.
+The same logic is available as `qan_tools.flow.trace(graph, ...)` in Python.
