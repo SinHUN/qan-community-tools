@@ -104,16 +104,39 @@ class CollectionTests(unittest.TestCase):
 
     def test_changed_cached_block_invalidates_descendants(self):
         self.run_scan()
-        self.client.blocks[10]["Hash"] = "0x" + "f" * 64
-        self.client.blocks[10]["Transactions"][0]["BlockHash"] = self.client.blocks[10][
-            "Hash"
-        ]
-        self.client.receipt_sets[10][0]["BlockHash"] = self.client.blocks[10]["Hash"]
-        self.client.blocks[11]["ParentHash"] = self.client.blocks[10]["Hash"]
+        for number in range(10, 13):
+            current = self.client.blocks[number]
+            current["Hash"] = "0x" + f"{number + 1000:064x}"
+            if number > 10:
+                current["ParentHash"] = self.client.blocks[number - 1]["Hash"]
+            current["Transactions"][0]["BlockHash"] = current["Hash"]
+            self.client.receipt_sets[number][0]["BlockHash"] = current["Hash"]
         self.client.receipt_calls.clear()
         result = self.run_scan()
         self.assertTrue(result.metadata["complete"])
         self.assertEqual(self.client.receipt_calls, [10, 11, 12])
+
+    def test_complete_cached_chain_uses_only_end_block_queries(self):
+        self.run_scan()
+        self.client.block_calls.clear()
+        self.client.receipt_calls.clear()
+        result = collect(self.client, self.cache, resume=True)
+        self.assertTrue(result.metadata["complete"])
+        self.assertEqual(self.client.block_calls, [(12, True), (12, False)])
+        self.assertEqual(self.client.receipt_calls, [])
+
+    def test_gap_in_cache_requires_individual_checks_before_anchored_suffix(self):
+        self.run_scan()
+        with self.cache.db:
+            self.cache.db.execute("DELETE FROM blocks WHERE number = 11")
+        self.client.block_calls.clear()
+        self.client.receipt_calls.clear()
+        result = collect(self.client, self.cache, resume=True)
+        self.assertTrue(result.metadata["complete"])
+        self.assertEqual(
+            self.client.block_calls, [(12, True), (10, False), (11, True), (12, False)]
+        )
+        self.assertEqual(self.client.receipt_calls, [11])
 
     def test_changed_pinned_end_block_refuses_resume(self):
         self.run_scan()

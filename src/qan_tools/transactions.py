@@ -43,6 +43,26 @@ class ExportResult:
     metadata: dict
 
 
+def _anchored_cache(cache, first, last, end_block):
+    """Find cached ancestors linked without gaps to the live pinned end block."""
+    end_hash, expected_parent = block_identity(end_block, last)
+    anchored = {}
+    cached = cache.get_block(last)
+    if cached and cached[0] == end_hash:
+        if block_identity(cached[1], last) == (end_hash, expected_parent):
+            anchored[last] = cached
+    for number in range(last - 1, first - 1, -1):
+        cached = cache.get_block(number)
+        if cached is None or cached[0] != expected_parent:
+            break
+        current_hash, parent = block_identity(cached[1], number)
+        if current_hash != expected_parent:
+            break
+        anchored[number] = cached
+        expected_parent = parent
+    return anchored
+
+
 def collect(
     client,
     cache,
@@ -59,8 +79,9 @@ def collect(
     """Collect at most 10,000 blocks, inclusive; never print or exit.
 
     End height/hash and filters are persisted before processing. Resume restores
-    that exact request. Cached block hashes are revalidated on every run; changed
-    hashes invalidate their cached descendants. Ctrl+C returns marked partial
+    that exact request. Cached ancestors linked to the live end block are reused;
+    other cached hashes are revalidated individually. Changed hashes invalidate
+    their cached descendants. Ctrl+C returns marked partial
     data and leaves per-block checkpoints available for a later resume.
     """
     if integer(client.chain_id(), "ChainId") != TESTNET.chain_id:
@@ -136,6 +157,7 @@ def collect(
         )
     job["end_block_hash"] = end_hash
     cache.set_meta("job", job)
+    anchored = _anchored_cache(cache, from_block, to_block, end_block)
     rows, scanned, missing_blocks, missing_receipts, errors = [], [], [], [], []
     interrupted, chain_changed = False, False
     rate_limited = False
@@ -144,10 +166,12 @@ def collect(
     seen_hashes = set()
     for number in range(from_block, to_block + 1):
         try:
-            cached = cache.get_block(number)
+            cached = anchored.get(number) or cache.get_block(number)
             current = (
                 end_block
                 if number == to_block
+                else cached[1]
+                if number in anchored
                 else client.block(number, full=cached is None)
             )
             current_hash, parent = block_identity(current, number)

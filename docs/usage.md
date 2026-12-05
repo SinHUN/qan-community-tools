@@ -19,9 +19,12 @@ or filter flags, and reuse the same `--cache` and `--rpc-url` overrides.
 A new scan replaces the saved request while retaining reusable block data. Use
 separate cache files for simultaneous jobs; one writer per cache is supported.
 
-Each run revalidates cached block hashes. Matching blocks reuse transactions and
-receipts; changed hashes invalidate cached descendants. Parent mismatches stop
-collection. A changed pinned end hash requires a new explicit scan.
+Each run anchors cached blocks to the live pinned end block through uninterrupted
+parent-hash links. Other cached blocks are revalidated individually. Matching
+blocks reuse transactions and receipts; changed hashes invalidate descendants.
+Parent mismatches stop collection. A changed pinned end hash requires a new scan.
+The end hash is checked again after collection. A fully cached continuous range
+needs only chain identity and two end-block requests, plus any missing receipts.
 
 Ctrl+C during collection writes available partial results and exits with 130.
 Checkpoints remain available for resuming. An interruption before collection or

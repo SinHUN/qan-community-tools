@@ -11,3 +11,5 @@
 - Licensed under MIT.
 - Retry temporarily null block/receipt responses and stop collection when the API
   requires a longer wait. Preserve partial coverage for a later resume.
+- Reuse continuous cached block ranges through parent-hash links to the live pinned
+  end block, reducing requests for repeated scans.
