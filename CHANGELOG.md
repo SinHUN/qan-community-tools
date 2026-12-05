@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add a shared transaction graph model with NetworkX interoperability, exact
+  aggregation, explicit coverage and analyst-defined labels/categories.
+
 - Implemented bounded, inclusive QAN TestNet transaction collection and CSV/JSON
   export with exact monetary values, block timestamps and block-level receipts.
 - Added address/direction/status filters, explicit coverage metadata, sequential

@@ -23,7 +23,8 @@ data. Independent community project; not an official QANplatform SDK.
 
 ## Install
 
-Requires Python 3.11+. No runtime dependencies outside the standard library.
+Requires Python 3.11+. Graph processing uses NetworkX 3.6; no scientific extras
+are required.
 
 ```console
 python -m venv .venv
@@ -67,6 +68,8 @@ Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 See [export formats](docs/export-schema.md) and
 [collection, recovery and Python usage](docs/usage.md).
 For wallet report fields and counting rules, see [wallet activity](docs/wallet.md).
+The Python library also supports [transaction graphs](docs/graph.md), including
+parallel edges, exact aggregation and analyst annotations.
 
 ## Development
 
