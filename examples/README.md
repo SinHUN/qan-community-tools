@@ -1,8 +1,8 @@
 # Visual investigations
 
-Explore real QAN TestNet transaction relationships, from one-to-many distribution
-to later consolidation. The previews below use six recorded transactions across
-five addresses; no code or live connection is needed to read them.
+Explore real QAN TestNet transaction relationships, from a five-address flow to
+a broader two-hop trace across 16 addresses. No code or live connection is needed
+to read the previews or open the bundled HTML graphs.
 
 ## Open a graph
 
@@ -12,6 +12,7 @@ use **Download raw** on the file page. Each file includes its data and viewer.
 | View | Open locally | Addresses / transactions | Transaction blocks (inclusive) |
 | --- | --- | --- | --- |
 | Chronological fund flow | [testnet-flow.html](html/testnet-flow.html) | 5 / 6 | 3072788–3072791 |
+| Multi-step investigation | [testnet-multistep.html](html/testnet-multistep.html) | 16 / 17 | 3072781–3072788 |
 | Dispersion | [dispersion.html](html/dispersion.html) | 4 / 3 | 3072788 |
 | Consolidation | [consolidation.html](html/consolidation.html) | 4 / 3 | 3072789–3072791 |
 
@@ -37,6 +38,25 @@ units of account funds to later transfers.
 The labels describe roles in this selected graph. They are analyst annotations,
 not identities or claims of common ownership. [Label-to-address mapping](testnet-flow-labels.json)
 and [full transactions and paths](testnet-flow.json) retain complete identifiers.
+
+## Multi-step transaction investigation
+
+![Two-hop TestNet trace with 16 addresses, three relay branches, repeated transfers and a shared destination](images/testnet-multistep.png)
+
+This broader trace contains **16 addresses and 17 successful transactions** in
+blocks **3072781–3072788**, from **2026-09-05T11:44:38Z** to **11:45:20Z**.
+Source sends nine transactions to eight distinct recipients. Relays A, B and C
+extend the trace with eight further transactions to seven distinct recipients.
+
+Relays A and B both reach **Shared**. The two edges from Source to **D3** are
+separate transfers, retained individually. Every transaction requests **0.0005
+native units**. The graph shows chronological relationships across two hops.
+
+**D1–D5** receive directly from Source; **A1–A3**, **B1** and **C1–C2** are
+other recipients of the corresponding relays. Labels describe roles in this
+example, with the full [address mapping](testnet-multistep-labels.json) and
+[transaction/path data](testnet-multistep.json) available separately. Node size
+reflects transaction count in the selected graph.
 
 ## Dispersion: one source, three recipients
 
@@ -82,6 +102,12 @@ qan-tools graph consolidation --input examples/testnet-flow.json --window-second
 qan-tools graph build --input exports/consolidation.json --labels examples/testnet-flow-labels.json --format html --output exports/consolidation.html
 ```
 
+**Multi-step investigation:**
+
+```console
+qan-tools graph build --input examples/testnet-multistep.json --labels examples/testnet-multistep-labels.json --format html --output exports/testnet-multistep.html
+```
+
 **Follow the outgoing flow:** depth two includes the branches and their later
 transfers. The dispersion report also identifies the subsequent consolidation.
 
@@ -90,11 +116,14 @@ qan-tools graph trace --input examples/testnet-flow.json --start-address 0xdb9eb
 qan-tools graph dispersion --input examples/testnet-flow.json --window-seconds 30 --min-counterparties 3 --max-depth 2 --output exports/two-hop-dispersion.json
 ```
 
-Open the generated HTML files. For the preview appearance, choose **Node size →
-Uniform**, keep **Individual transactions** and uniform edge width, then choose
-**Fit graph**. Select Source in the dispersion view or Destination in the
-consolidation view. PNGs are browser screenshots at twice pixel density; the
-full-flow preview crops to the graph pane. Node positions use the viewer's layout.
+Open the generated HTML files. For the flow, dispersion and consolidation
+previews, choose **Node size → Uniform**. The multi-step preview keeps
+**Node size → Transaction count**. Keep **Individual transactions** and uniform
+edge width, then choose **Fit graph**. Select Source in the dispersion view or
+Destination in the consolidation view. PNGs are browser screenshots at twice
+pixel density; the
+full-flow and multi-step previews crop to the graph pane. Node positions use the
+viewer's layout.
 
 ## Data source and selection
 
@@ -110,10 +139,17 @@ were required. Original collection coverage and selection parameters are retaine
 in its metadata. The viewer's **Dataset coverage** panel describes that original
 collection, rather than a full history for the selected addresses.
 
-To select these paths from an export of the original range:
+The [multi-step dataset](testnet-multistep.json) retains the successful,
+positive-value transactions reached by a chronological outgoing trace from the
+same Source, with a maximum depth of two, within blocks **3072781–3072788**.
+Its 17 transactions also retain the original collection metadata and selection
+parameters.
+
+To reproduce either selection from an export of the original range:
 
 ```console
 qan-tools graph paths --input transactions.json --from-block 3072788 --to-block 3072791 --status success --min-value-atomic 1 --source 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --target 0x3f56f075484b2a85bc556b03120157d05d2ecb66 --chronological --max-depth 2 --output exports/selected-paths.json
+qan-tools graph trace --input transactions.json --from-block 3072781 --to-block 3072788 --status success --min-value-atomic 1 --start-address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --direction outgoing --max-depth 2 --output exports/multistep-trace.json
 ```
 
 These examples cover top-level native transactions. Fees are separate from

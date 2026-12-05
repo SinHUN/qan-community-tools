@@ -21,6 +21,17 @@ relationships across multiple transactions. The labels describe roles in this
 selected graph. Transaction order and matching amounts do not establish which
 incoming funds paid for a later transfer.
 
+### Multi-step transaction investigation
+
+![Recorded QAN TestNet two-hop trace with 16 addresses, three relay branches and a shared recipient](examples/images/testnet-multistep.png)
+
+A two-hop trace connects **16 addresses through 17 successful transactions**.
+Three relay addresses distribute to further recipients; Relays A and B converge
+at Shared. Parallel edges to D3 preserve two separate transfers.
+
+Recorded TestNet blocks **3072781–3072788**, spanning **2026-09-05,
+11:44:38–11:45:20 UTC**. Labels describe roles within each example.
+
 [Explore the visual examples](examples/README.md) for exact ranges, reproduction
 commands and downloadable HTML graphs that open locally without installation.
 
