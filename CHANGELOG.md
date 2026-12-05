@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add deterministic GEXF and DOT graph exports, bounded larger-graph tests and
+  stricter imported coverage, asset, annotation and isolated-node validation.
+- Keep interrupted block output aligned with successfully scanned coverage.
+
 - Add configurable circular, frequency, repeated-amount, reactivation and activity-
   change patterns, with coverage checks for absence-based analysis.
 

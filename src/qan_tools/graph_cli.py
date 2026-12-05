@@ -13,6 +13,8 @@ from qan_tools.graph_io import (
     read_graph,
     read_json,
     write_csv_tables,
+    write_dot,
+    write_gexf,
     write_graph_json,
     write_graphml,
 )
@@ -79,7 +81,9 @@ def register(commands):
     input_arguments(command)
     selection_arguments(command)
     command.add_argument(
-        "--format", choices=["json", "graphml", "csv", "html"], default="json"
+        "--format",
+        choices=["json", "graphml", "gexf", "dot", "csv", "html"],
+        default="json",
     )
     command.add_argument("--html-node-limit", type=int, default=2000)
     command.add_argument("--html-transaction-limit", type=int, default=10000)
@@ -379,7 +383,12 @@ def export_graph(args, graph, protected):
                 max_transactions=args.html_transaction_limit,
             )
         else:
-            writer = write_graphml if args.format == "graphml" else write_graph_json
+            writer = {
+                "graphml": write_graphml,
+                "gexf": write_gexf,
+                "dot": write_dot,
+                "json": write_graph_json,
+            }[args.format]
         if args.output == "-":
             writer(graph, sys.stdout, aggregated=args.aggregate)
         else:

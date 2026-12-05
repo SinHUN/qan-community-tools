@@ -82,6 +82,8 @@ The same logic is available as `qan_tools.flow.trace(graph, ...)` in Python.
 
 ```console
 qan-tools graph build --input transactions.json --format graphml --output graph.graphml
+qan-tools graph build --input transactions.json --format gexf --output graph.gexf
+qan-tools graph build --input transactions.json --format dot --output graph.dot
 qan-tools graph build --input transactions.json --format csv --output exports/graph
 qan-tools graph build --input transactions.json --aggregate --output graph.json
 ```
@@ -102,6 +104,12 @@ null attribute names. Original coverage is in the graph's `metadata_json`, and
 unresolved transactions in `unresolved_transactions_json`. No transaction is
 silently lost when an XML graph cannot represent a missing destination.
 
+GEXF supports Gephi and NetworkX, retaining full hashes as individual edge IDs.
+Its standard `meta/description` field contains JSON with `metadata_json` and
+`unresolved_transactions_json`. DOT supports Graphviz with separate parallel edges
+and the same graph attributes as GraphML. Monetary fields remain strings in all
+formats; counts and block/index fields use integers where supported.
+
 For interactive, self-contained investigation artifacts, see [local HTML graphs](html.md).
 
 ## Address relationships
@@ -116,7 +124,7 @@ For interactive, self-contained investigation artifacts, see [local HTML graphs]
 
 ```console
 qan-tools graph components --input transactions.json --kind strong --output components.json
-qan-tools graph centrality --input transactions.json --metric betweenness --sample-size 20 --output centrality.json
+qan-tools graph centrality --input transactions.json --metric betweenness --output centrality.json
 ```
 
 Path enumeration uses bounded breadth-first states and returns distinct transaction

@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import networkx as nx
 
@@ -18,14 +19,77 @@ from qan_tools.graph_io import (
     read_graph,
     read_json,
     write_csv_tables,
+    write_dot,
+    write_gexf,
     write_graph_json,
     write_graphml,
 )
 from qan_tools.transactions import write_json
-from tests.graph_helpers import A, B, dataset, tx
+from tests.graph_helpers import A, B, C, dataset, tx
 
 
 class GraphExportTests(unittest.TestCase):
+    def test_gexf_round_trip_preserves_parallel_hashes_and_exact_values(self):
+        graph = build(dataset([tx(1, value=2**256 - 1), tx(2), tx(3, recipient=None)]))
+        first, second = StringIO(), StringIO()
+        write_gexf(graph, first)
+        write_gexf(graph, second)
+        self.assertEqual(first.getvalue(), second.getvalue())
+        parsed = nx.read_gexf(StringIO(first.getvalue()))
+        self.assertEqual(parsed.number_of_edges(A, B), 2)
+        attrs = next(
+            attrs
+            for _, _, attrs in parsed.edges(data=True)
+            if attrs["transaction_hash"] == tx(1)["transaction_hash"]
+        )
+        self.assertEqual(attrs["value_atomic"], str(2**256 - 1))
+        self.assertEqual(attrs["id"], tx(1)["transaction_hash"])
+        root = ET.fromstring(first.getvalue())
+        description = root.find("{*}meta/{*}description")
+        provenance = json.loads(description.text)
+        self.assertEqual(provenance["metadata_json"]["dataset"]["chain_id"], 1121)
+        self.assertEqual(len(provenance["unresolved_transactions_json"]), 1)
+        aggregate = StringIO()
+        write_gexf(graph, aggregate, aggregated=True)
+        parsed = nx.read_gexf(StringIO(aggregate.getvalue()))
+        self.assertEqual(parsed[A][B]["transaction_count"], 2)
+        self.assertEqual(parsed[A][B]["successful_value_atomic"], str(2**256))
+
+    def test_dot_escapes_attributes_and_preserves_parallel_edges(self):
+        graph = build(
+            dataset([tx(1), tx(2)]), labels={A: {"label": 'Quoted "label"\\path\nnext'}}
+        )
+        output = StringIO()
+        write_dot(graph, output)
+        content = output.getvalue()
+        self.assertTrue(content.startswith("digraph transactions {"))
+        self.assertEqual(content.count(f'"{A}" -> "{B}"'), 2)
+        self.assertIn(json.dumps('Quoted "label"\\path\nnext'), content)
+        self.assertIn(tx(1)["transaction_hash"], content)
+        self.assertIn("metadata_json", content)
+
+    def test_import_node_types_limits_and_invalid_nodes(self):
+        graph = build(dataset([tx(1)]))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "graph.json"
+            data = {
+                "metadata": graph.metadata,
+                "transactions": list(graph.transactions),
+                "nodes": [{"address": C, "kind": "contract"}],
+            }
+            path.write_text(json.dumps(data))
+            recovered = read_graph(path)
+            self.assertEqual(recovered.nodes[-1]["kind"], "contract")
+            with self.assertRaises(QanError):
+                read_graph(path, max_nodes=2)
+            data["nodes"] = None
+            path.write_text(json.dumps(data))
+            with self.assertRaises(QanError):
+                read_graph(path)
+            for value in (0, -1, True):
+                with self.assertRaises(QanError):
+                    read_json(path, max_bytes=value)
+
     def test_graphml_networkx_round_trip_keeps_parallel_edges_and_big_amounts(self):
         value = 2**256 - 1
         graph = build(

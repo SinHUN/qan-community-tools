@@ -159,3 +159,19 @@ class GraphTests(unittest.TestCase):
         ):
             with self.subTest(row=row), self.assertRaises(QanError):
                 build(dataset([row]))
+
+    def test_asset_coverage_and_xml_text_validation(self):
+        for changes in (
+            {"native_decimals": 6},
+            {"scanned_blocks": [1, 1]},
+            {"requested_range": None},
+        ):
+            source = dataset([tx(1)])
+            source.metadata.update(changes)
+            with self.subTest(changes=changes), self.assertRaises(QanError):
+                build(source)
+        with self.assertRaises(QanError):
+            build(dataset([dict(tx(1), asset_id="token:unavailable")]))
+        for text in ("invalid\ud800", "invalid\uffff", "invalid\x00"):
+            with self.subTest(text=repr(text)), self.assertRaises(QanError):
+                build(dataset([tx(1)]), labels={A: {"label": text}})

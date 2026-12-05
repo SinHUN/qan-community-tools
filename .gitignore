@@ -29,6 +29,9 @@ exports/
 /wallet*.json
 /graph*.json
 /graph*.graphml
+/graph*.gexf
+/graph*.dot
+/graph*.html
 /graph*.csv
 /trace*.json
 *.tmp

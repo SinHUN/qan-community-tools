@@ -60,6 +60,8 @@ def positive(value, name, *, minimum=1):
 def _record(row, covered):
     if not isinstance(row, dict):
         raise QanError("Each graph transaction must be an object")
+    if row.get("asset_id", ASSET) != ASSET:
+        raise QanError("Only the TestNet native asset is supported")
     number = integer(row.get("block_number"), "block_number")
     if number not in covered:
         raise QanError("Transaction block is outside successfully scanned coverage")
@@ -195,11 +197,17 @@ def build(
     max_nodes = positive(max_nodes, "max_nodes")
     max_transactions = positive(max_transactions, "max_transactions")
     dataset = deepcopy(result.metadata)
+    if not isinstance(dataset, dict):
+        raise QanError("Graph data must include collection metadata")
     if dataset.get("chain_id") != TESTNET.chain_id:
         raise QanError("Graph data must identify QAN TestNet chain ID 1121")
+    if dataset.get("native_decimals", 18) != 18:
+        raise QanError("QAN TestNet native amounts require 18 decimals")
     if not isinstance(dataset.get("complete"), bool):
         raise QanError("Graph data must include explicit collection completeness")
     bounds = dataset.get("requested_range", {})
+    if not isinstance(bounds, dict):
+        raise QanError("Graph coverage requires a requested block range")
     first, last = (
         integer(bounds.get("from_block"), "from_block"),
         integer(bounds.get("to_block"), "to_block"),
@@ -209,6 +217,8 @@ def build(
     if not isinstance(dataset.get("scanned_blocks"), list):
         raise QanError("Graph data must list successfully scanned blocks")
     covered = {integer(number, "scanned block") for number in dataset["scanned_blocks"]}
+    if len(covered) != len(dataset["scanned_blocks"]):
+        raise QanError("Scanned blocks must not contain duplicates")
     if any(number < first or number > last for number in covered):
         raise QanError("Scanned blocks fall outside the requested range")
     if dataset["complete"] and (
@@ -275,7 +285,10 @@ def build(
             raise QanError("Labels map addresses to label/category objects")
         for text in annotation.values():
             if not isinstance(text, str) or any(
-                ord(char) < 32 and char not in "\t\n\r" for char in text
+                (ord(char) < 32 and char not in "\t\n\r")
+                or 0xD800 <= ord(char) <= 0xDFFF
+                or ord(char) in {0xFFFE, 0xFFFF}
+                for char in text
             ):
                 raise QanError(
                     "Labels and categories must be plain text without control characters"

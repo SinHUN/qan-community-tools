@@ -4,16 +4,18 @@ import csv
 import json
 from copy import deepcopy
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import networkx as nx
 
 from qan_tools.core.errors import QanError
 from qan_tools.core.parsing import address
-from qan_tools.graph import TransactionGraph, build
+from qan_tools.graph import TransactionGraph, build, positive
 from qan_tools.transactions import ExportResult
 
 
 def read_json(path, *, max_bytes=128 * 1024 * 1024):
+    max_bytes = positive(max_bytes, "max_bytes")
     try:
         with Path(path).open("rb") as stream:
             raw = stream.read(max_bytes + 1)
@@ -38,21 +40,39 @@ def read_graph(path, *, labels=None, max_nodes=100_000, max_transactions=200_000
         raise QanError("Input must contain metadata and transaction rows")
     annotations = {}
     graph_input = metadata.get("graph_schema_version") == 1
+    input_nodes = data.get("nodes", []) if graph_input else []
+    if not isinstance(input_nodes, list):
+        raise QanError("Graph nodes must be an array")
     if graph_input:
-        for node in data.get("nodes", []):
+        known_nodes = {}
+        for node in input_nodes:
             if not isinstance(node, dict):
                 raise QanError("Graph nodes must be objects")
+            value = address(node.get("address"))
+            if node.get("kind") not in {"address", "contract"}:
+                raise QanError("Graph node kind must be address or contract")
+            if value in known_nodes and known_nodes[value] != node:
+                raise QanError("Conflicting duplicate graph node")
+            known_nodes[value] = node
             if node.get("label_source") == "analyst":
-                annotations[address(node.get("address"))] = {
+                annotations[value] = {
                     key: node[key] for key in ("label", "category") if key in node
                 }
     if labels is not None:
         if not isinstance(labels, dict):
             raise QanError("Labels must be an address-keyed object")
+        normalized = {}
         for value, annotation in labels.items():
             if not isinstance(annotation, dict):
                 raise QanError("Labels must map addresses to label/category objects")
-            annotations.setdefault(address(value), {}).update(annotation)
+            value = address(value)
+            if value in normalized and normalized[value] != annotation:
+                raise QanError(
+                    "Conflicting annotations for the same normalized address"
+                )
+            normalized[value] = annotation
+        for value, annotation in normalized.items():
+            annotations.setdefault(value, {}).update(annotation)
     dataset = metadata.get("dataset") if graph_input else metadata
     if not isinstance(dataset, dict):
         raise QanError("Graph input must contain original dataset coverage")
@@ -80,20 +100,25 @@ def read_graph(path, *, labels=None, max_nodes=100_000, max_transactions=200_000
         )
         known = {node["address"] for node in graph.nodes}
         extra = []
-        for node in data.get("nodes", []):
+        for node in input_nodes:
             value = address(node.get("address"))
             if value not in known:
                 annotation = annotations.get(value, {})
                 extra.append(
                     {
                         "address": value,
-                        "kind": "address",
+                        "kind": node["kind"],
                         "label": annotation.get("label", ""),
                         "category": annotation.get("category", ""),
                         "label_source": "analyst" if annotation else "",
                     }
                 )
                 known.add(value)
+                if len(known) > positive(max_nodes, "max_nodes"):
+                    raise QanError("Graph node limit exceeded by isolated input nodes")
+        for node in graph.nodes:
+            if known_nodes.get(node["address"], {}).get("kind") == "contract":
+                node["kind"] = "contract"
         if extra:
             nodes = tuple(
                 sorted((*graph.nodes, *extra), key=lambda node: node["address"])
@@ -139,6 +164,12 @@ def _scalar_attributes(attributes):
             result[key] = json.dumps(
                 value, sort_keys=True, ensure_ascii=True, allow_nan=False
             )
+        elif (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and -(2**63) <= value < 2**63
+        ):
+            result[key] = value
         else:
             result[key] = str(value)
     if nulls:
@@ -177,6 +208,49 @@ def exchange_graph(graph, *, aggregated=False):
 def write_graphml(graph, stream, *, aggregated=False):
     for line in nx.generate_graphml(exchange_graph(graph, aggregated=aggregated)):
         stream.write(line + "\n")
+
+
+def write_gexf(graph, stream, *, aggregated=False):
+    """Write stable GEXF with graph provenance in the standard description field."""
+    network = exchange_graph(graph, aggregated=aggregated)
+    # GEXF reserves edge id and label; use the complete hash as its stable id.
+    for _, _, attrs in network.edges(data=True):
+        if not aggregated:
+            attrs["id"] = attrs["transaction_hash"]
+    root = ET.fromstring("\n".join(nx.generate_gexf(network)))
+    namespace = "http://www.gexf.net/1.2draft"
+    meta = root.find(f"{{{namespace}}}meta")
+    meta.attrib.pop("lastmodifieddate", None)
+    description = ET.SubElement(meta, f"{{{namespace}}}description")
+    description.text = json.dumps(
+        {key: json.loads(value) for key, value in network.graph.items()},
+        sort_keys=True,
+        allow_nan=False,
+    )
+    ET.register_namespace("", namespace)
+    ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
+    stream.write(ET.tostring(root, encoding="unicode") + "\n")
+
+
+def write_dot(graph, stream, *, aggregated=False):
+    """Write a directed Graphviz multigraph without optional parser dependencies."""
+    network = exchange_graph(graph, aggregated=aggregated)
+
+    def quoted(value):
+        return json.dumps(str(value), ensure_ascii=True)
+
+    def attributes(values):
+        return ", ".join(
+            f"{quoted(key)}={quoted(value)}" for key, value in sorted(values.items())
+        )
+
+    stream.write("digraph transactions {\n")
+    stream.write(f"  graph [{attributes(network.graph)}];\n")
+    for value, attrs in network.nodes(data=True):
+        stream.write(f"  {quoted(value)} [{attributes(attrs)}];\n")
+    for source, target, attrs in network.edges(data=True):
+        stream.write(f"  {quoted(source)} -> {quoted(target)} [{attributes(attrs)}];\n")
+    stream.write("}\n")
 
 
 def write_table(rows, stream, *, fields):
