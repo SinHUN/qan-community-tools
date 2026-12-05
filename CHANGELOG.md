@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add directed/temporal paths, common counterparties, connected components,
+  centrality metrics and exact relationship/time-bucket aggregates.
+
 - Export individual/aggregated graphs as GraphML, JSON and CSV node/edge tables,
   preserving large amounts, null destinations and source coverage.
 

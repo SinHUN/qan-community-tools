@@ -33,6 +33,8 @@ def trace(
     from_time=None,
     to_time=None,
     exclude=(),
+    chronological=True,
+    simple_paths=False,
 ):
     """Explore time-ordered walks without assigning ownership of commingled funds.
 
@@ -134,14 +136,22 @@ def trace(
             key = row["transaction_hash"]
             if key in hashes:
                 continue
-            if previous is not None and not (
-                follows(previous, row) if mode == "outgoing" else follows(row, previous)
+            if (
+                chronological
+                and previous is not None
+                and not (
+                    follows(previous, row)
+                    if mode == "outgoing"
+                    else follows(row, previous)
+                )
             ):
                 continue
             if len(hashes) >= depth:
                 frontier.add(current)
                 continue
             other = row["target"] if mode == "outgoing" else row["source"]
+            if simple_paths and other in route:
+                continue
             if other not in addresses and len(addresses) >= node_limit:
                 reasons.add("max_nodes")
                 continue
@@ -187,6 +197,8 @@ def trace(
             "max_edges": edge_limit,
             "max_paths": path_limit,
             "max_states": state_limit,
+            "chronological": chronological,
+            "simple_paths": simple_paths,
         },
     )
     return {

@@ -101,3 +101,27 @@ to avoid float/int64 coercion. Lists use JSON strings; `null_fields_json` preser
 null attribute names. Original coverage is in the graph's `metadata_json`, and
 unresolved transactions in `unresolved_transactions_json`. No transaction is
 silently lost when an XML graph cannot represent a missing destination.
+
+## Address relationships
+
+| CLI action / Python function | Definition |
+| --- | --- |
+| `graph paths` / `relationships.paths` | Directed simple paths; `--shortest` selects a hop-minimal path; `--chronological` also enforces transaction order |
+| `graph common` / `common_counterparties` | Intersection of direct incoming/outgoing neighbour sets for repeated `--address` values |
+| `graph components` / `components` | Weak or strong components (`--kind`), sorted deterministically |
+| `graph centrality` / `centrality` | Degree, in/out-degree, incoming closeness or betweenness on binary directed adjacency without self-loops |
+| `graph relationships` / `frequency` | Directed pair counts, exact value/fee aggregates, and optional UTC-aligned `--bucket-seconds` bins |
+
+```console
+qan-tools graph components --input transactions.json --kind strong --output components.json
+qan-tools graph centrality --input transactions.json --metric betweenness --sample-size 20 --output centrality.json
+```
+
+Path enumeration uses bounded breadth-first states and returns distinct transaction
+choices for parallel edges. Its path-prefix budget is `--max-paths`; incomplete
+enumeration is reported explicitly. Static shortest paths use NetworkX and choose
+the earliest stored transaction for each hop. Zero-hop self paths are permitted.
+Sampled betweenness uses seed 0. Exact closeness/betweenness defaults to a 5,000-node
+computational limit; the Python API can adjust it. Centrality values describe
+graph topology, not ownership or risk. Pair statistics retain self-transactions;
+centrality excludes them.

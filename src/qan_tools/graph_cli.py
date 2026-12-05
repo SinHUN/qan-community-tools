@@ -4,6 +4,7 @@ import json
 import sys
 from pathlib import Path
 
+from qan_tools import relationships
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
 from qan_tools.graph import select
@@ -84,6 +85,51 @@ def register(commands):
         help="group directed address pairs while retaining transaction references",
     )
 
+    command = actions.add_parser(
+        "paths", help="directed or chronological paths between addresses"
+    )
+    input_arguments(command)
+    selection_arguments(command)
+    traversal_arguments(command)
+    command.add_argument("--source", required=True)
+    command.add_argument("--target", required=True)
+    command.add_argument("--shortest", action="store_true")
+    command.add_argument("--chronological", action="store_true")
+    command = actions.add_parser("common", help="common direct counterparties")
+    input_arguments(command)
+    selection_arguments(command)
+    command.add_argument("--address", action="append", required=True)
+    command.add_argument(
+        "--direction", choices=["incoming", "outgoing", "both"], default="both"
+    )
+    command = actions.add_parser(
+        "components", help="weak or strong connected components"
+    )
+    input_arguments(command)
+    selection_arguments(command)
+    command.add_argument("--kind", choices=["weak", "strong"], default="weak")
+    command = actions.add_parser(
+        "centrality", help="unweighted directed address centrality"
+    )
+    input_arguments(command)
+    selection_arguments(command)
+    command.add_argument(
+        "--metric",
+        choices=["degree", "in_degree", "out_degree", "closeness", "betweenness"],
+        default="in_degree",
+    )
+    command.add_argument("--sample-size", type=int)
+    command = actions.add_parser(
+        "relationships", help="transaction frequency and exact pair-value aggregates"
+    )
+    input_arguments(command)
+    selection_arguments(command)
+    command.add_argument("--address")
+    command.add_argument(
+        "--direction", choices=["incoming", "outgoing", "both"], default="both"
+    )
+    command.add_argument("--bucket-seconds", type=int)
+
 
 def selection(args):
     return {
@@ -123,14 +169,43 @@ def run(args):
     )
     if args.graph_action == "build":
         return export_graph(args, select(graph, **selection(args)), protected)
-    report = trace(
-        graph,
-        start_address=args.start_address,
-        start_transaction=args.start_transaction,
-        direction=args.direction,
-        **selection(args),
-        **traversal(args),
-    )
+    if args.graph_action == "trace":
+        report = trace(
+            graph,
+            start_address=args.start_address,
+            start_transaction=args.start_transaction,
+            direction=args.direction,
+            **selection(args),
+            **traversal(args),
+        )
+    else:
+        graph = select(graph, **selection(args))
+        if args.graph_action == "paths":
+            report = relationships.paths(
+                graph,
+                args.source,
+                args.target,
+                shortest=args.shortest,
+                chronological=args.chronological,
+                **traversal(args),
+            )
+        elif args.graph_action == "common":
+            report = relationships.common_counterparties(
+                graph, args.address, direction=args.direction
+            )
+        elif args.graph_action == "components":
+            report = relationships.components(graph, kind=args.kind)
+        elif args.graph_action == "centrality":
+            report = relationships.centrality(
+                graph, metric=args.metric, sample_size=args.sample_size
+            )
+        else:
+            report = relationships.frequency(
+                graph,
+                focus=args.address,
+                direction=args.direction,
+                bucket_seconds=args.bucket_seconds,
+            )
 
     def write(stream):
         json.dump(report, stream, indent=2, allow_nan=False)
@@ -147,7 +222,7 @@ def run(args):
         and not metadata.get("source_truncated")
     )
     print(
-        f"{'complete' if complete else 'INCOMPLETE'}: {len(report['addresses'])} addresses; {len(report['transactions'])} transactions; {len(report['paths'])} paths",
+        f"{'complete' if complete else 'INCOMPLETE'}: {metadata['analysis']}; {metadata['node_count']} addresses; {metadata['transaction_count']} transactions",
         file=sys.stderr,
     )
     return 0 if complete else 2

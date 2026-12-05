@@ -398,3 +398,53 @@ def statistics(rows):
         ),
         "unknown_fee_count": sum(row["fee_atomic"] is None for row in unique.values()),
     }
+
+
+def analysis_report(
+    graph,
+    name,
+    parameters,
+    *,
+    rows=None,
+    search_complete=True,
+    truncation_reasons=(),
+    **content,
+):
+    all_rows = rows is None
+    rows = graph.transactions if rows is None else tuple(sorted(rows, key=order))
+    active = {
+        value
+        for row in rows
+        for value in (row["source"], row["target"])
+        if value is not None
+    }
+    nodes = (
+        graph.nodes
+        if all_rows
+        else tuple(node for node in graph.nodes if node["address"] in active)
+    )
+    metadata = deepcopy(graph.metadata)
+    metadata.update(
+        analysis=name,
+        parameters=parameters,
+        representation="individual",
+        source_truncated=bool(
+            graph.metadata.get("source_truncated") or graph.metadata.get("truncated")
+        ),
+        search_complete=search_complete,
+        truncated=not search_complete,
+        truncation_reasons=sorted(set(truncation_reasons)),
+        node_count=len(nodes),
+        transaction_count=len(rows),
+        edge_count=sum(row["target"] is not None for row in rows),
+        unresolved_transaction_hashes=[
+            row["transaction_hash"] for row in rows if row["target"] is None
+        ],
+    )
+    return {
+        "metadata": metadata,
+        "nodes": list(nodes),
+        "transactions": list(rows),
+        "statistics": statistics(rows),
+        **content,
+    }
