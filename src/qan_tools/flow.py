@@ -184,6 +184,9 @@ def trace(
         transaction_count=len(rows),
         edge_count=len(rows),
         unresolved_transaction_hashes=[],
+        source_truncated=bool(
+            view.metadata.get("source_truncated") or view.metadata.get("truncated")
+        ),
         search_complete=not reasons,
         truncated=bool(reasons),
         truncation_reasons=sorted(reasons),

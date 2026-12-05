@@ -10,7 +10,7 @@ from pathlib import Path
 from qan_tools.cli import main
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
-from qan_tools.graph import build
+from qan_tools.graph import TransactionGraph, build
 from qan_tools.transactions import write_json
 from tests.graph_helpers import A, B, C, D, dataset, tx
 
@@ -117,6 +117,18 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(
             {path["direction"] for path in report["paths"]}, {"incoming", "outgoing"}
         )
+
+    def test_in_memory_retrace_preserves_source_truncation(self):
+        graph = build(dataset([tx(1, A, B), tx(2, B, C)]))
+        bounded = trace(graph, start_address=A, max_paths=1)
+        subset = TransactionGraph(
+            bounded["metadata"], tuple(bounded["nodes"]), tuple(bounded["transactions"])
+        )
+        report = trace(subset, start_address=A)
+        self.assertTrue(report["metadata"]["source_truncated"])
+        self.assertTrue(report["metadata"]["search_complete"])
+        self.assertFalse(report["metadata"]["truncated"])
+        self.assertTrue(subset.metadata["truncated"])
 
     def test_partial_source_and_date_boundaries_are_retained(self):
         graph = build(dataset([tx(1), tx(2, B, C)], complete=False))
