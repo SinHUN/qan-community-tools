@@ -1,38 +1,87 @@
 # QAN Community Tools
 
-Read-only Python tools for exporting and analyzing public QANplatform blockchain
-data. Independent community project; not an official QANplatform SDK.
+Read-only Python library and command-line tools for collecting, exporting and
+investigating public QANplatform transaction data. Prepare research datasets,
+summarize wallet activity and explore transaction relationships on QAN TestNet.
 
-![Recorded QAN TestNet transactions: one source, three branches and a shared destination](examples/images/testnet-flow.png)
-
-Six successful transactions form three chronological paths over 18 seconds on
-QAN TestNet. Each arrow represents a recorded transaction of 0.0005 native units.
-[Explore the visual examples](examples/README.md) for readable graphs, exact
-ranges and downloadable HTML files that open locally without installation.
+Independent community project; not an official QANplatform SDK.
 
 ## Features
 
-- Export top-level transactions from an inclusive block range or the last N blocks.
-- Filter by address, direction and transaction status.
-- Write CSV with a JSON metadata sidecar, or a single JSON document.
-- Preserve full hashes, exact native amounts, timestamps and receipt-derived fees.
-- Resume interrupted scans using a local SQLite cache with block-hash checks.
-- Summarize per-address native values, transaction status, fees, counterparties,
-  daily activity and observed activity gaps.
-- Trace chronological transaction paths and analyze address relationships,
-  centrality, dispersion, consolidation and analyst-reference exposure.
-- Detect configurable circular, frequency, amount, inactivity and activity-change
-  patterns within the collected coverage.
-- Export individual or aggregated graphs as JSON, CSV, GraphML, GEXF, DOT and
-  self-contained interactive HTML.
+### Transaction Exporter
 
-## Supported network
+Collect transactions by block range or the last N blocks, filter by address,
+direction and status, and resume interrupted scans with a local cache.
 
-| Network | Chain ID | Default RPC |
-| --- | --- | --- |
-| QAN TestNet | 1121 | `https://rpc-testnet.qanplatform.com` |
+*Prepare reusable CSV or JSON datasets with full hashes, exact native values,
+timestamps, receipt-derived fees and coverage metadata.*
 
-`--rpc-url` accepts a compatible TestNet endpoint; chain ID 1121 is required.
+### Wallet Activity Analyzer
+
+Summarize successful incoming/outgoing values, status counts, fees, direct
+counterparties, daily activity and observed gaps for selected addresses.
+
+*Review wallet activity within a defined collected range.*
+
+### Fund Flow Tracker
+
+Trace chronological transaction paths forward or backward from an address or
+transaction, with configurable depth, filters and traversal limits.
+
+*Investigate connections through successive transfers while preserving their order.*
+
+### Address Relationship Analysis
+
+Find directed and shortest paths, common counterparties, connected groups and
+address centrality; aggregate transaction frequency and values.
+
+*Understand the structure of the collected transaction network and locate
+addresses that connect its different parts.*
+
+### Dispersion and Consolidation
+
+Detect one-to-many distribution, many-to-one consolidation, multilevel branches
+and later convergence within configurable time windows.
+
+*Examine how transaction flows split across addresses and come together again.*
+
+### Reference Address Exposure Analysis
+
+Explore direct and multihop relationships with analyst-supplied reference
+addresses, including direction, depth and chronological paths.
+
+*Investigate connections to a chosen address set using your own labels and categories.*
+
+### Transaction Pattern Analysis
+
+Find circular paths, repeated amounts, high-frequency activity, reactivation
+after observed outgoing inactivity and changes in transaction activity.
+
+*Identify events for closer inspection using explicit, configurable criteria.*
+
+### Interactive Graphs and Graph Exports
+
+Inspect individual or aggregated transactions in local HTML graphs with search,
+selection and filters. Export JSON, CSV, GraphML, GEXF or DOT.
+
+*Share self-contained visual investigations or continue analysis in tools such
+as Gephi, yEd and NetworkX.*
+
+## Visual investigation example
+
+![Recorded QAN TestNet transactions: one source, three branches and a shared destination](examples/images/testnet-flow.png)
+
+One address sends to three intermediate addresses, which later send to a shared
+destination. The six successful TestNet transactions span 18 seconds; each arrow
+represents 0.0005 native units.
+
+This example shows how chronological paths, dispersion and consolidation reveal
+relationships across multiple transactions. The labels describe roles in this
+selected graph. Transaction order and matching amounts do not establish which
+incoming funds paid for a later transfer.
+
+[Explore the visual examples](examples/README.md) for exact ranges, reproduction
+commands and downloadable HTML graphs that open locally without installation.
 
 ## Install
 
@@ -51,24 +100,51 @@ python -m pip install -e .
 qan-tools --help
 ```
 
-## Usage
+## Quick start
+
+### Export transactions
+
+Collect the last 100 blocks as JSON, then export the same pinned range as CSV:
 
 ```console
 qan-tools export --last-blocks 100 --format json --output transactions.json
-qan-tools export --from-block 4262000 --to-block 4262099 --output transactions.csv
-qan-tools export --last-blocks 100 --address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --direction outgoing --output transactions.csv
-qan-tools export --resume --output transactions.csv
-qan-tools wallet --last-blocks 100 --address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --output wallet.json
-qan-tools graph build --input transactions.json --format html --output graph.html
-qan-tools graph trace --input transactions.json --start-address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --max-depth 2 --output trace.json
+qan-tools export --resume --format csv --output transactions.csv
 ```
 
 CSV creates `transactions.csv.metadata.json`. Repeat `--address` for multiple
 addresses; use `--status success` or `--status failed` to filter receipt status.
-`python -m qan_tools` is equivalent to `qan-tools`.
+
+### Summarize wallet activity
+
+Analyze an address over the unfiltered range collected above:
+
+```console
+qan-tools wallet --resume --address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --output wallet.json
+```
+
+### Explore transaction relationships
+
+Use the bundled TestNet example to create an interactive graph and trace its
+outgoing paths. These commands work offline:
+
+```console
+qan-tools graph build --input examples/testnet-flow.json --labels examples/testnet-flow-labels.json --format html --output graph.html
+qan-tools graph trace --input examples/testnet-flow.json --start-address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --direction outgoing --max-depth 2 --output trace.json
+```
+
+Open `graph.html` in a browser to select addresses and inspect transactions.
+`python -m qan_tools` is equivalent to `qan-tools` for all commands.
 
 Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 `--metadata-output PATH`. Existing output files are replaced.
+
+## Supported network
+
+| Network | Chain ID | Default RPC |
+| --- | --- | --- |
+| QAN TestNet | 1121 | `https://rpc-testnet.qanplatform.com` |
+
+`--rpc-url` accepts a compatible TestNet endpoint; chain ID 1121 is required.
 
 ## Coverage and limits
 
@@ -80,13 +156,17 @@ Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 - API availability and chain reorganizations can affect results; checks do not
   guarantee finality or an atomic snapshot.
 
-See [export formats](docs/export-schema.md) and
-[collection, recovery and Python usage](docs/usage.md).
-For wallet report fields and counting rules, see [wallet activity](docs/wallet.md).
-See [transaction graphs and analysis](docs/graph.md), [transaction patterns](docs/patterns.md)
-and [local HTML artifacts](docs/html.md) for CLI and Python semantics.
-[Visual examples](examples/README.md) demonstrate recorded TestNet fund flows,
-dispersion and consolidation, with commands to reproduce each view.
+## Documentation
+
+| Guide | Contents |
+| --- | --- |
+| [Collection and recovery](docs/usage.md) | Block ranges, filters, cache, resume and Python usage |
+| [Transaction export schema](docs/export-schema.md) | CSV/JSON fields, exact amounts and coverage metadata |
+| [Wallet activity](docs/wallet.md) | Report fields and counting rules |
+| [Transaction graphs and analysis](docs/graph.md) | Tracing, relationships, dispersion, consolidation, exposure and graph formats |
+| [Transaction patterns](docs/patterns.md) | Detection methods, parameters and coverage requirements |
+| [Local HTML graphs](docs/html.md) | Viewer controls, selection and filtering |
+| [Visual examples](examples/README.md) | Recorded TestNet investigations and reproducible commands |
 
 ## Development
 
