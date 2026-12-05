@@ -93,6 +93,18 @@ class DispersionTests(unittest.TestCase):
             "max_window_transactions", report["metadata"]["truncation_reasons"]
         )
 
+    def test_numeric_string_limits_match_integer_limits(self):
+        graph = build(dataset([tx(1, A, B), tx(2, A, C)]))
+        for nodes, edges in ((3, 2), (2, 2), (3, 1)):
+            with self.subTest(nodes=nodes, edges=edges):
+                options = dict(window_seconds=300, min_counterparties=2)
+                self.assertEqual(
+                    analyze(
+                        graph, max_nodes=str(nodes), max_edges=str(edges), **options
+                    ),
+                    analyze(graph, max_nodes=nodes, max_edges=edges, **options),
+                )
+
     def test_later_window_can_gain_downstream_consolidation(self):
         graph = build(
             dataset(

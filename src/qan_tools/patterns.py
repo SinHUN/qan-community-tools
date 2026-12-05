@@ -143,8 +143,8 @@ def circular(
     window = (
         None if window_seconds is None else positive(window_seconds, "window_seconds")
     )
-    positive(max_nodes, "max_nodes")
-    positive(max_edges, "max_edges", minimum=0)
+    max_nodes = positive(max_nodes, "max_nodes")
+    max_edges = positive(max_edges, "max_edges", minimum=0)
     active, selected_hashes = set(), set()
     eligible = tuple(
         row

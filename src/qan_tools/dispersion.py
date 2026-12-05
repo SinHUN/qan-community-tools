@@ -38,8 +38,8 @@ def analyze(
     limit = positive(max_results, "max_results")
     repeats = positive(min_repeats, "min_repeats", minimum=2)
     window_limit = positive(max_window_transactions, "max_window_transactions")
-    positive(max_nodes, "max_nodes")
-    positive(max_edges, "max_edges", minimum=0)
+    max_nodes = positive(max_nodes, "max_nodes")
+    max_edges = positive(max_edges, "max_edges", minimum=0)
     positive(max_paths, "max_paths")
     positive(max_states, "max_states")
     if direction not in {"incoming", "outgoing"}:

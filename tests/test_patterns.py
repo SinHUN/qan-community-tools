@@ -17,6 +17,15 @@ class PatternTests(unittest.TestCase):
         self.assertEqual(report["statistics"]["transaction_count"], 3)
         self.assertEqual(circular(graph, window_seconds=120)["events"], [])
 
+    def test_circular_numeric_string_limits_match_integer_limits(self):
+        graph = build(dataset([tx(1, A, B), tx(2, B, A)]))
+        for nodes, edges in ((2, 2), (1, 2), (2, 1)):
+            with self.subTest(nodes=nodes, edges=edges):
+                self.assertEqual(
+                    circular(graph, max_nodes=str(nodes), max_edges=str(edges)),
+                    circular(graph, max_nodes=nodes, max_edges=edges),
+                )
+
     def test_repeated_amounts_use_exact_atomic_values(self):
         graph = build(
             dataset([tx(1, value=2**200), tx(2, value=2**200), tx(3, value=2**200 + 1)])
