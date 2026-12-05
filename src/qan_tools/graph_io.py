@@ -237,11 +237,12 @@ def write_dot(graph, stream, *, aggregated=False):
     network = exchange_graph(graph, aggregated=aggregated)
 
     def quoted(value):
-        return json.dumps(str(value), ensure_ascii=True)
+        value = str(value).replace("\\", "\\\\").replace('"', '\\"')
+        return '"' + value.replace("\n", "\\n").replace("\r", "\\r") + '"'
 
     def attributes(values):
         return ", ".join(
-            f"{quoted(key)}={quoted(value)}" for key, value in sorted(values.items())
+            f"{key}={quoted(value)}" for key, value in sorted(values.items())
         )
 
     stream.write("digraph transactions {\n")

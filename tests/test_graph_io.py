@@ -57,14 +57,17 @@ class GraphExportTests(unittest.TestCase):
 
     def test_dot_escapes_attributes_and_preserves_parallel_edges(self):
         graph = build(
-            dataset([tx(1), tx(2)]), labels={A: {"label": 'Quoted "label"\\path\nnext'}}
+            dataset([tx(1), tx(2)]),
+            labels={A: {"label": 'Quoted "label"\\path\nnext Café'}},
         )
         output = StringIO()
         write_dot(graph, output)
         content = output.getvalue()
         self.assertTrue(content.startswith("digraph transactions {"))
         self.assertEqual(content.count(f'"{A}" -> "{B}"'), 2)
-        self.assertIn(json.dumps('Quoted "label"\\path\nnext'), content)
+        self.assertIn(
+            json.dumps('Quoted "label"\\path\nnext Café', ensure_ascii=False), content
+        )
         self.assertIn(tx(1)["transaction_hash"], content)
         self.assertIn("metadata_json", content)
 
