@@ -1,8 +1,12 @@
 # Contributing
 
+This is an independent community project. Develop in a local clone or your own
+fork under the [MIT license](LICENSE); sending changes upstream is optional.
+
 ## Setup and checks
 
-Use Python 3.11+ in a virtual environment:
+Use Python 3.11+ and follow the [virtual environment setup](README.md#install).
+Then install the development dependencies and run checks locally:
 
 ```console
 python -m pip install -e ".[dev]"
@@ -12,8 +16,15 @@ python -m unittest discover -v
 python -m build
 ```
 
-Tests run offline by default. To run the bounded TestNet test, set
+Tests run offline by default. For an optional bounded TestNet check, set
 `QAN_TOOLS_LIVE=1` and run `python -m unittest tests.test_live -v`.
+
+## CI policy
+
+Upstream CI runs on pushes to `main` and manual runs authorised through GitHub
+repository write access. Pull requests and other external activity do not trigger
+upstream CI. Run checks locally or enable Actions in your own fork, where the
+workflow supports pushes to `main` and manual execution.
 
 ## Changes
 
@@ -26,15 +37,22 @@ Tests run offline by default. To run the bounded TestNet test, set
 - Keep commits focused, with precise English Conventional Commit messages.
 - Exclude credentials, local caches, generated exports and internal notes.
 
-Contributions are licensed under [MIT](LICENSE).
+If you submit a pull request, briefly describe the change and checks performed.
+Contributions use the project's MIT license.
 
 ## Optional browser checks
 
 HTML export requires no Node.js runtime. Its browser checks use a separately
 installed Playwright package and a local Chrome/Chromium executable. Set
 `PLAYWRIGHT_MODULE` to that package's absolute path and `BROWSER_EXECUTABLE` to
-the browser, then run `node tests/browser_graph.mjs path/to/graph.html`.
-Run `node tests/browser_graph_isolates.mjs path/to/graph.html` to check isolated
-addresses, using an artifact with a transaction between different addresses as
-the template. The check creates its own in-memory browser fixtures.
+the browser, then run:
+
+```console
+node tests/browser_graph.mjs path/to/graph.html
+node tests/browser_graph_isolates.mjs path/to/graph.html
+```
+
+The isolated-address check needs an artifact with a transaction between different
+addresses as its template. It creates its own in-memory browser fixtures.
+
 Keep local browser dependencies and generated artifacts under ignored `.qan-tools/`.
