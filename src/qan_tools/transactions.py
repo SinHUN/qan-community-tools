@@ -165,6 +165,7 @@ def collect(
     selected = set(addresses)
     seen_hashes = set()
     for number in range(from_block, to_block + 1):
+        prior_row_count, prior_missing_count = len(rows), len(missing_receipts)
         try:
             cached = anchored.get(number) or cache.get_block(number)
             current = (
@@ -220,6 +221,9 @@ def collect(
                 progress(number, to_block, len(rows))
         except KeyboardInterrupt:
             interrupted = True
+            if number not in scanned:
+                del rows[prior_row_count:]
+                del missing_receipts[prior_missing_count:]
             next_number = number + 1 if number in scanned else number
             missing_blocks.extend(range(next_number, to_block + 1))
             break

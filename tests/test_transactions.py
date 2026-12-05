@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from copy import deepcopy
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -34,6 +35,27 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(
             [row["block_number"] for row in result.transactions], [10, 11, 12]
         )
+
+    def test_interruption_mid_block_does_not_export_unscanned_rows(self):
+        block = self.client.blocks[10]
+        duplicate = deepcopy(block["Transactions"][0])
+        duplicate.update(Hash="0x" + f"{999:064x}", TransactionIndex="1")
+        block["Transactions"].append(duplicate)
+        receipt = deepcopy(self.client.receipt_sets[10][0])
+        receipt.update(TransactionHash=duplicate["Hash"], TransactionIndex="1")
+        self.client.receipt_sets[10].append(receipt)
+
+        def interrupted_filter(row, *_):
+            if row["transaction_index"] == 1:
+                raise KeyboardInterrupt
+            return True
+
+        with patch("qan_tools.transactions._matches", side_effect=interrupted_filter):
+            result = self.run_scan()
+        self.assertEqual(result.transactions, [])
+        self.assertEqual(result.metadata["scanned_blocks"], [])
+        self.assertEqual(result.metadata["missing_blocks"], [10, 11, 12])
+        self.assertIsNotNone(self.cache.get_block(10))
 
     def test_missing_block_returns_partial_rows(self):
         self.client.fail_blocks.add(11)
