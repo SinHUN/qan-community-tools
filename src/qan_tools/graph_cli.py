@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from qan_tools import dispersion, relationships
+from qan_tools import dispersion, exposure, relationships
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
 from qan_tools.graph import select
@@ -143,6 +143,24 @@ def register(commands):
         command.add_argument("--min-repeats", type=int, default=2)
         command.add_argument("--max-window-transactions", type=int, default=50_000)
 
+    command = actions.add_parser(
+        "exposure", help="chronological relationships to analyst reference addresses"
+    )
+    input_arguments(command)
+    selection_arguments(command)
+    traversal_arguments(command)
+    command.add_argument("--reference", action="append", required=True)
+    command.add_argument("--subject", action="append")
+    command.add_argument(
+        "--direction", choices=["incoming", "outgoing", "both"], default="both"
+    )
+    command.add_argument(
+        "--static",
+        action="store_true",
+        help="ignore time order for topological relationships",
+    )
+    command.add_argument("--max-results", type=int, default=1000)
+
 
 def selection(args):
     return {
@@ -211,6 +229,19 @@ def run(args):
         elif args.graph_action == "centrality":
             report = relationships.centrality(
                 graph, metric=args.metric, sample_size=args.sample_size
+            )
+        elif args.graph_action == "exposure":
+            report = exposure.analyze(
+                graph,
+                args.reference,
+                subjects=args.subject,
+                direction=args.direction,
+                chronological=not args.static,
+                min_value_atomic=args.min_value_atomic,
+                status=args.status,
+                max_results=args.max_results,
+                reference_labels=labels,
+                **traversal(args),
             )
         elif args.graph_action in {"dispersion", "consolidation"}:
             report = dispersion.analyze(

@@ -150,3 +150,22 @@ Repeated patterns require the same focal address and counterparty set in
 nonoverlapping accepted windows (`--min-repeats`). Overlapping events can share
 transactions; the report-wide statistics deduplicate hashes. Result/window and
 traversal budgets explicitly mark truncated analysis.
+
+## Analyst reference exposure
+
+```console
+qan-tools graph exposure --input transactions.json --reference 0xd305fdb393081714fe80bf2145949e7f2ec72248 --direction outgoing --max-depth 2 --labels labels.json --output exposure.json
+```
+
+Use repeated `--reference` and optional `--subject` values. Relationships include
+direction, minimum hop depth, chronological paths, transaction references and exact
+successful-value sums. `--static` selects topological reachability instead.
+By default all transaction statuses and zero-value calls are relationships;
+status/value filters can restrict the selection. Failed attempts never enter
+successful-value sums.
+
+Reference labels/categories come only from the analyst. References without activity
+in the selected dataset are listed separately. Shared transactions are counted once
+in report-wide totals, and resource budgets apply across references. The Python API
+is `qan_tools.exposure.analyze()`. No risk score or ownership classification is
+generated.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add analyst-reference exposure reports with direct/multihop relationships,
+  chronological direction, shared-transaction deduplication and global budgets.
+
 - Detect configurable dispersion/consolidation windows, multilevel branches,
   subsequent convergence and repeated counterparty sets.
 
