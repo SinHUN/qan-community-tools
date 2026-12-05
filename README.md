@@ -196,7 +196,8 @@ Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 
 ## Development
 
-See [Contributing](CONTRIBUTING.md) and [Changelog](CHANGELOG.md).
+See [Contributing](CONTRIBUTING.md), [Roadmap](ROADMAP.md) and
+[Changelog](CHANGELOG.md).
 
 ## License
 
