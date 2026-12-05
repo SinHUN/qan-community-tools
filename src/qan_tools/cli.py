@@ -14,18 +14,11 @@ from qan_tools.core.client import Client
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.transactions import collect, write_csv, write_json
+from qan_tools.wallet import analyze
 
 
-def parser():
-    root = argparse.ArgumentParser(
-        description="Independent read-only QAN TestNet tools"
-    )
-    root.add_argument("--version", action="version", version=__version__)
-    commands = root.add_subparsers(dest="command", required=True)
-    export = commands.add_parser(
-        "export", help="export a bounded inclusive block range (up to 10,000 blocks)"
-    )
-    bounds = export.add_mutually_exclusive_group(required=True)
+def _collection_arguments(command):
+    bounds = command.add_mutually_exclusive_group(required=True)
     bounds.add_argument(
         "--from-block", type=int, help="inclusive start; requires --to-block"
     )
@@ -37,42 +30,66 @@ def parser():
         action="store_true",
         help="restore the last pinned request from --cache",
     )
-    export.add_argument("--to-block", type=int, help="inclusive end")
-    export.add_argument(
+    command.add_argument("--to-block", type=int, help="inclusive end")
+    command.add_argument(
         "--address",
         action="append",
         default=[],
         help="repeat to select addresses (case insensitive)",
     )
-    export.add_argument(
-        "--direction", choices=["any", "incoming", "outgoing"], default="any"
-    )
-    export.add_argument("--status", choices=["any", "success", "failed"], default="any")
-    export.add_argument("--format", choices=["csv", "json"], default="csv")
-    export.add_argument("--output", required=True, help="output file, or - for stdout")
-    export.add_argument(
-        "--metadata-output", help="CSV metadata sidecar; required for CSV stdout"
-    )
-    export.add_argument(
+    command.add_argument("--output", required=True, help="output file, or - for stdout")
+    command.add_argument(
         "--cache",
         default=".qan-tools/cache.sqlite3",
         help="local SQLite checkpoint file",
     )
-    export.add_argument(
+    command.add_argument(
         "--rpc-url",
         default=TESTNET.rpc_url,
         help="explicit override; must report TestNet chain ID 1121",
     )
-    export.add_argument(
+    command.add_argument(
         "--timeout",
         type=float,
         default=20,
         help="request timeout in seconds (default: 20)",
     )
-    export.add_argument(
+    command.add_argument(
         "--quiet",
         action="store_true",
         help="suppress progress, keeping final summary and errors",
+    )
+
+
+def parser():
+    root = argparse.ArgumentParser(
+        description="Independent read-only QAN TestNet tools"
+    )
+    root.add_argument("--version", action="version", version=__version__)
+    commands = root.add_subparsers(dest="command", required=True)
+    export = commands.add_parser(
+        "export", help="export a bounded inclusive block range (up to 10,000 blocks)"
+    )
+    _collection_arguments(export)
+    export.add_argument(
+        "--direction", choices=["any", "incoming", "outgoing"], default="any"
+    )
+    export.add_argument("--status", choices=["any", "success", "failed"], default="any")
+    export.add_argument("--format", choices=["csv", "json"], default="csv")
+    export.add_argument(
+        "--metadata-output", help="CSV metadata sidecar; required for CSV stdout"
+    )
+    wallet = commands.add_parser(
+        "wallet", help="summarize per-address native activity in a bounded range"
+    )
+    _collection_arguments(wallet)
+    wallet.add_argument(
+        "--include-transactions",
+        action="store_true",
+        help="include matching source rows in the JSON report",
+    )
+    wallet.set_defaults(
+        format="json", metadata_output=None, direction="any", status="any"
     )
     return root
 
@@ -103,6 +120,10 @@ def main(argv=None):
     root = parser()
     args = root.parse_args(argv)
     try:
+        if args.command == "wallet" and not args.resume and not args.address:
+            raise QanError(
+                "Wallet analysis requires --address (repeat for multiple addresses)"
+            )
         if args.format == "json" and args.metadata_output:
             raise QanError("JSON includes metadata; --metadata-output is only for CSV")
         if args.format == "csv" and args.output == "-" and not args.metadata_output:
@@ -136,19 +157,40 @@ def main(argv=None):
         with Cache(
             cache_path, {"rpc_url": client.base_url, "chain_id": TESTNET.chain_id}
         ) as cache:
+            wallet_addresses = args.address
+            if args.command == "wallet" and args.resume and not wallet_addresses:
+                job = cache.get_meta("job") or {}
+                wallet_addresses = job.get("addresses", [])
+                if not wallet_addresses:
+                    raise QanError(
+                        "Specify --address when resuming an unfiltered export for wallet analysis"
+                    )
             result = collect(
                 client,
                 cache,
                 from_block=args.from_block,
                 to_block=args.to_block,
                 last_blocks=args.last_blocks,
-                addresses=args.address,
+                addresses=()
+                if args.command == "wallet" and args.resume
+                else args.address,
                 direction=args.direction,
                 status=args.status,
                 resume=args.resume,
                 progress=progress,
             )
         write = write_csv if args.format == "csv" else write_json
+        report = None
+        if args.command == "wallet":
+            report = analyze(
+                result, wallet_addresses, include_transactions=args.include_transactions
+            )
+
+            def write_report(_result, stream):
+                json.dump(report, stream, indent=2, allow_nan=False)
+                stream.write("\n")
+
+            write = write_report
         # Two files cannot be atomically replaced together. Mark the sidecar
         # incomplete until the corresponding data has been fully written.
         if sidecar:
@@ -163,8 +205,14 @@ def main(argv=None):
                 sidecar, lambda handle: json.dump(result.metadata, handle, indent=2)
             )
         state = "complete" if result.metadata["complete"] else "INCOMPLETE"
+        count = (
+            len(result.transactions)
+            if report is None
+            else report["metadata"]["transaction_count"]
+        )
+        wallet_count = "" if report is None else f"{len(report['wallets'])} wallets; "
         print(
-            f"{state}: {len(result.transactions)} transactions; "
+            f"{state}: {wallet_count}{count} transactions; "
             f"{len(result.metadata['scanned_blocks'])} blocks; "
             f"{len(result.metadata['missing_blocks'])} missing blocks; "
             f"{len(result.metadata['missing_receipts'])} missing receipts",

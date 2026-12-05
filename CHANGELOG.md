@@ -13,3 +13,5 @@
   requires a longer wait. Preserve partial coverage for a later resume.
 - Reuse continuous cached block ranges through parent-hash links to the live pinned
   end block, reducing requests for repeated scans.
+- Add wallet activity JSON reports with per-address exact native values, status
+  counts, sender fees, counterparties, daily activity and observed activity gaps.

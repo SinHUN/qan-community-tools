@@ -10,6 +10,8 @@ data. Independent community project; not an official QANplatform SDK.
 - Write CSV with a JSON metadata sidecar, or a single JSON document.
 - Preserve full hashes, exact native amounts, timestamps and receipt-derived fees.
 - Resume interrupted scans using a local SQLite cache with block-hash checks.
+- Summarize per-address native values, transaction status, fees, counterparties,
+  daily activity and observed activity gaps.
 
 ## Supported network
 
@@ -42,6 +44,7 @@ qan-tools export --last-blocks 100 --format json --output transactions.json
 qan-tools export --from-block 4262000 --to-block 4262099 --output transactions.csv
 qan-tools export --last-blocks 100 --address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --direction outgoing --output transactions.csv
 qan-tools export --resume --output transactions.csv
+qan-tools wallet --last-blocks 100 --address 0x1a8dcfe5ddf282613d46eb5d790119cecd31d972 --output wallet.json
 ```
 
 CSV creates `transactions.csv.metadata.json`. Repeat `--address` for multiple
@@ -63,6 +66,7 @@ Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 
 See [export formats](docs/export-schema.md) and
 [collection, recovery and Python usage](docs/usage.md).
+For wallet report fields and counting rules, see [wallet activity](docs/wallet.md).
 
 ## Development
 

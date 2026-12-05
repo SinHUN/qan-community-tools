@@ -26,6 +26,7 @@ exports/
 /transactions*.csv
 /transactions*.json
 /metadata.json
+/wallet*.json
 *.tmp
 *.sqlite*
 *.db

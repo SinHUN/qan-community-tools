@@ -121,3 +121,67 @@ class CliTests(unittest.TestCase):
             ),
             1,
         )
+
+    def invoke_wallet(self, *args):
+        with redirect_stdout(self.stdout), redirect_stderr(self.stderr):
+            return main(["wallet", "--cache", str(self.cache), *args])
+
+    def test_wallet_cli_reuses_collection_and_reports_self_transfers(self):
+        selected = self.client.blocks[10]["Transactions"][0]["From"]
+        self.assertEqual(
+            self.invoke_wallet(
+                "--last-blocks",
+                "3",
+                "--address",
+                selected,
+                "--include-transactions",
+                "--output",
+                "-",
+            ),
+            0,
+        )
+        report = json.loads(self.stdout.getvalue())
+        self.assertEqual(report["wallets"][0]["counts"]["self"]["success"], 3)
+        self.assertEqual(len(report["transactions"]), 3)
+        self.assertEqual(self.client.receipt_calls, [10, 11, 12])
+
+    def test_wallet_resume_restores_saved_addresses(self):
+        selected = self.client.blocks[10]["Transactions"][0]["From"]
+        self.invoke_wallet("--last-blocks", "3", "--address", selected, "--output", "-")
+        self.stdout.seek(0)
+        self.stdout.truncate()
+        self.client.receipt_calls.clear()
+        self.assertEqual(self.invoke_wallet("--resume", "--output", "-"), 0)
+        self.assertEqual(
+            json.loads(self.stdout.getvalue())["metadata"]["addresses"], [selected]
+        )
+        self.assertEqual(self.client.receipt_calls, [])
+
+    def test_wallet_can_analyze_resumed_unfiltered_export(self):
+        self.invoke("--last-blocks", "3", "--format", "json", "--output", "-")
+        self.stdout.seek(0)
+        self.stdout.truncate()
+        selected = self.client.blocks[10]["Transactions"][0]["From"]
+        self.assertEqual(
+            self.invoke_wallet("--resume", "--address", selected, "--output", "-"), 0
+        )
+        self.assertEqual(
+            json.loads(self.stdout.getvalue())["wallets"][0]["transaction_count"], 3
+        )
+
+    def test_wallet_receipt_failure_marks_report_incomplete(self):
+        self.client.fail_receipts.add(11)
+        selected = self.client.blocks[10]["Transactions"][0]["From"]
+        self.assertEqual(
+            self.invoke_wallet(
+                "--last-blocks", "3", "--address", selected, "--output", "-"
+            ),
+            2,
+        )
+        report = json.loads(self.stdout.getvalue())
+        self.assertFalse(report["metadata"]["complete"])
+        self.assertEqual(report["wallets"][0]["unknown_outgoing_fee_count"], 1)
+
+    def test_wallet_without_addresses_fails_before_network(self):
+        self.assertEqual(self.invoke_wallet("--last-blocks", "3", "--output", "-"), 1)
+        self.assertFalse(self.client.block_calls)
