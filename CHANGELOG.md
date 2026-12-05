@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add configurable circular, frequency, repeated-amount, reactivation and activity-
+  change patterns, with coverage checks for absence-based analysis.
+
 - Export self-contained interactive HTML graphs with exact amount/UTC filters,
   directed edges, search, labels, transaction details and offline operation.
 

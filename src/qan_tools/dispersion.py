@@ -1,7 +1,6 @@
 """Windowed, chronological distribution/consolidation transaction patterns."""
 
 from collections import defaultdict
-from datetime import timedelta
 
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
@@ -13,6 +12,7 @@ from qan_tools.graph import (
     statistics,
     utc,
 )
+from qan_tools.temporal import windows
 
 
 def analyze(
@@ -56,17 +56,8 @@ def analyze(
         groups[row["source"] if direction == "outgoing" else row["target"]].append(row)
     events, reasons, related = [], set(), {}
     for focal, rows in sorted(groups.items()):
-        moments = [utc(row["timestamp_utc"]) for row in rows]
-        right, last_right = 0, -1
-        for left, start in enumerate(moments):
-            if left and start == moments[left - 1]:
-                continue
-            try:
-                end = start + timedelta(seconds=window)
-            except OverflowError as exc:
-                raise QanError("Window exceeds the supported UTC range") from exc
-            while right < len(rows) and moments[right] < end:
-                right += 1
+        last_right = -1
+        for left, right, start, end in windows(rows, window):
             if right == last_right and depth == 1:
                 continue
             last_right = right

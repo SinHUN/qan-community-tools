@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from qan_tools import dispersion, exposure, relationships
+from qan_tools import dispersion, exposure, patterns, relationships
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
 from qan_tools.graph import select
@@ -165,6 +165,42 @@ def register(commands):
     )
     command.add_argument("--max-results", type=int, default=1000)
 
+    command = actions.add_parser(
+        "patterns", help="explicit-threshold temporal transaction patterns"
+    )
+    input_arguments(command)
+    selection_arguments(command)
+    traversal_arguments(command)
+    command.add_argument(
+        "--kind",
+        required=True,
+        choices=[
+            "circular",
+            "high_frequency",
+            "repeated_amount",
+            "reactivation",
+            "activity_change",
+            "rapid_dispersion",
+            "rapid_consolidation",
+        ],
+    )
+    command.add_argument("--address", action="append")
+    command.add_argument("--window-seconds", type=int)
+    command.add_argument("--min-transactions", type=int)
+    command.add_argument("--inactive-seconds", type=int)
+    command.add_argument("--baseline-windows", type=int)
+    command.add_argument("--change-factor")
+    command.add_argument(
+        "--change-direction", choices=["increase", "decrease", "both"], default="both"
+    )
+    command.add_argument(
+        "--group-by", choices=["sender", "pair", "global"], default="sender"
+    )
+    command.add_argument("--min-counterparties", type=int)
+    command.add_argument("--max-results", type=int, default=1000)
+    command.add_argument("--max-windows", type=int, default=100000)
+    command.add_argument("--max-window-transactions", type=int, default=50000)
+
 
 def selection(args):
     return {
@@ -234,6 +270,8 @@ def run(args):
             report = relationships.centrality(
                 graph, metric=args.metric, sample_size=args.sample_size
             )
+        elif args.graph_action == "patterns":
+            report = pattern_report(args, graph)
         elif args.graph_action == "exposure":
             report = exposure.analyze(
                 graph,
@@ -359,3 +397,51 @@ def export_graph(args, graph, protected):
         file=sys.stderr,
     )
     return 0 if complete else 2
+
+
+def pattern_report(args, graph):
+    common = dict(addresses=args.address, max_results=args.max_results)
+    if args.kind == "circular":
+        return patterns.circular(
+            graph, window_seconds=args.window_seconds, **common, **traversal(args)
+        )
+    if args.kind == "reactivation":
+        return patterns.reactivation(
+            graph, inactive_seconds=args.inactive_seconds, **common
+        )
+    if args.kind == "activity_change":
+        return patterns.activity_change(
+            graph,
+            window_seconds=args.window_seconds,
+            baseline_windows=args.baseline_windows,
+            change_factor=args.change_factor,
+            min_transactions=args.min_transactions,
+            change_direction=args.change_direction,
+            max_windows=args.max_windows,
+            **common,
+        )
+    if args.kind in {"high_frequency", "repeated_amount"}:
+        return patterns.windowed(
+            graph,
+            args.kind,
+            window_seconds=args.window_seconds,
+            min_transactions=args.min_transactions,
+            group_by=args.group_by,
+            max_windows=args.max_windows,
+            max_window_transactions=args.max_window_transactions,
+            **common,
+        )
+    if args.address:
+        raise QanError(
+            "For rapid distribution use graph selection filters; --address applies to sender-pattern queries"
+        )
+    return patterns.rapid(
+        graph,
+        direction="outgoing" if args.kind == "rapid_dispersion" else "incoming",
+        window_seconds=args.window_seconds,
+        min_counterparties=args.min_counterparties,
+        min_value_atomic=args.min_value_atomic,
+        max_results=args.max_results,
+        max_window_transactions=args.max_window_transactions,
+        **traversal(args),
+    )
