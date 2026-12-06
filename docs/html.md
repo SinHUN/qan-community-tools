@@ -39,3 +39,8 @@ the embedded dataset and make no new blockchain requests. HTML defaults to at mo
 2,000 nodes and 10,000 transactions; `--html-node-limit` and
 `--html-transaction-limit` adjust those artifact-size limits. Larger datasets can
 also use GraphML or a narrower selection.
+
+## Address investigation reports
+
+See the [Address Investigation Report guide](investigation.md) for the combined
+HTML report, including charts, transaction history and the embedded graph.

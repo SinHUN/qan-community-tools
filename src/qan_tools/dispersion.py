@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from qan_tools.core.errors import QanError
+from qan_tools.core.parsing import address
 from qan_tools.flow import trace
 from qan_tools.graph import (
     TransactionGraph,
@@ -30,6 +31,7 @@ def analyze(
     max_edges=5000,
     max_paths=2000,
     max_states=20_000,
+    focus=None,
 ):
     window = positive(window_seconds, "window_seconds")
     counterparties = positive(min_counterparties, "min_counterparties", minimum=2)
@@ -44,6 +46,7 @@ def analyze(
     positive(max_states, "max_states")
     if direction not in {"incoming", "outgoing"}:
         raise QanError("Dispersion direction must be incoming or outgoing")
+    focus = None if focus is None else address(focus)
     view = select(graph, status="success", min_value_atomic=minimum)
     eligible = tuple(
         row
@@ -56,6 +59,8 @@ def analyze(
         groups[row["source"] if direction == "outgoing" else row["target"]].append(row)
     events, reasons, related = [], set(), {}
     for focal, rows in sorted(groups.items()):
+        if focus is not None and focal != focus:
+            continue
         last_right = -1
         for left, right, start, end in windows(rows, window):
             if right == last_right and depth == 1:
@@ -175,6 +180,8 @@ def analyze(
         max_paths=max_paths,
         max_states=max_states,
     )
+    if focus is not None:
+        params["focus"] = focus
     return analysis_report(
         graph,
         "dispersion" if direction == "outgoing" else "consolidation",

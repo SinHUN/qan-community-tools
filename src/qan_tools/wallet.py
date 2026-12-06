@@ -1,7 +1,7 @@
 """Per-address summaries of collected top-level transaction activity."""
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
@@ -54,7 +54,9 @@ def _format_totals(totals):
     return result
 
 
-def analyze(result: ExportResult, addresses, *, include_transactions=False):
+def analyze(
+    result: ExportResult, addresses, *, include_transactions=False, bucket_seconds=None
+):
     """Return a JSON-serializable wallet report without further API requests.
 
     Values exclude failed/unknown attempts and self-transfers. Sender fees include
@@ -65,6 +67,10 @@ def analyze(result: ExportResult, addresses, *, include_transactions=False):
     selected = sorted({address(value) for value in addresses})
     if not selected:
         raise QanError("Wallet analysis requires at least one address")
+    if bucket_seconds is not None:
+        bucket_seconds = integer(bucket_seconds, "bucket_seconds")
+        if bucket_seconds == 0:
+            raise QanError("bucket_seconds must be positive")
     source = result.metadata
     if source.get("chain_id") != TESTNET.chain_id:
         raise QanError("Wallet input must come from QAN TestNet")
@@ -108,6 +114,8 @@ def analyze(result: ExportResult, addresses, *, include_transactions=False):
             )
         )
         totals, daily, counterparties, gaps = _totals(), defaultdict(_totals), set(), []
+        buckets = defaultdict(_totals)
+        epoch = datetime(1970, 1, 1, tzinfo=UTC)
         previous = None
         for row in rows:
             is_sender = row["sender"] == value
@@ -126,6 +134,10 @@ def analyze(result: ExportResult, addresses, *, include_transactions=False):
             current_time = datetime.fromisoformat(
                 row["timestamp_utc"].replace("Z", "+00:00")
             )
+            if bucket_seconds is not None:
+                delta = current_time - epoch
+                seconds = delta.days * 86400 + delta.seconds
+                _add(buckets[seconds // bucket_seconds], row, direction, is_sender)
             if previous is not None:
                 prior_row, prior_time = previous
                 elapsed = current_time - prior_time
@@ -157,6 +169,16 @@ def analyze(result: ExportResult, addresses, *, include_transactions=False):
                 ),
             }
         )
+        if bucket_seconds is not None:
+            wallets[-1]["activity_buckets"] = [
+                dict(
+                    from_utc=(epoch + timedelta(seconds=index * bucket_seconds))
+                    .isoformat()
+                    .replace("+00:00", "Z"),
+                    **_format_totals(buckets[index]),
+                )
+                for index in sorted(buckets)
+            ]
     report = {
         "metadata": {
             "schema_version": 1,

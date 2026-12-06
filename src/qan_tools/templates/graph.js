@@ -76,6 +76,12 @@ function fit() {
     hiX = Math.max(...xs) + 85,
     loY = Math.min(...ys) - 85,
     hiY = Math.max(...ys) + 85;
+  if (document.body.classList.contains("print-view")) {
+    svg.setAttribute("viewBox", [loX, loY, hiX - loX, hiY - loY].join(" "));
+    scene.removeAttribute("transform");
+    return;
+  }
+  svg.removeAttribute("viewBox");
   camera.k = Math.min(
     2,
     (svg.clientWidth - 60) / (hiX - loX),
@@ -101,14 +107,17 @@ function layout() {
   }
   const ordered = [...data.nodes].sort(
     (a, b) =>
+      Number(b.address === data.viewer.focus) -
+        Number(a.address === data.viewer.focus) ||
       degree.get(b.address) - degree.get(a.address) ||
       (a.address < b.address ? -1 : 1),
   );
   positions.set(ordered[0].address, { x: 0, y: 0 });
+  const ringCapacity = data.viewer.focus ? 32 : 24;
   for (let i = 1; i < n; i++) {
-    const ring = Math.floor((i - 1) / 24) + 1,
-      index = (i - 1) % 24,
-      count = Math.min(24, n - 1 - (ring - 1) * 24),
+    const ring = Math.floor((i - 1) / ringCapacity) + 1,
+      index = (i - 1) % ringCapacity,
+      count = Math.min(ringCapacity, n - 1 - (ring - 1) * ringCapacity),
       angle = (index / count) * Math.PI * 2 - Math.PI / 2;
     positions.set(ordered[i].address, {
       x: Math.cos(angle) * ring * 240,
@@ -129,6 +138,7 @@ function filterRows() {
   return data.transactions.filter(
     (row) =>
       BigInt(row.value_atomic) >= minimum &&
+      (!$("positive").checked || BigInt(row.value_atomic) > 0n) &&
       Date.parse(row.timestamp_utc) >= from &&
       Date.parse(row.timestamp_utc) < to &&
       (status === "any" || (row.status || "unknown") === status) &&
@@ -348,6 +358,7 @@ function render() {
   const ids = new Set(
     visibleRows.flatMap((r) => (r.target ? [r.source, r.target] : [r.source])),
   );
+  if (data.viewer.focus) ids.add(data.viewer.focus);
   for (const n of isolatedNodes)
     if (!$("category").value || n.category === $("category").value)
       ids.add(n.address);
@@ -484,7 +495,7 @@ function render() {
       g = el("g", {
         "data-node": n.address,
         transform: "translate(" + p.x + "," + p.y + ")",
-        class: "node",
+        class: n.address === data.viewer.focus ? "node focused" : "node",
         tabindex: 0,
         role: "button",
         "aria-label": n.address,
@@ -573,6 +584,17 @@ $("origin").textContent = (data.metadata.dataset.data_origin || "").includes(
   ? "Synthetic example"
   : "";
 $("mode").value = data.viewer.initial_mode;
+if (data.viewer.focus) {
+  document.body.classList.add("embedded");
+  $("positive-control").hidden = false;
+  document.querySelector("header h1").textContent = "Address relationships";
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.type !== "qan-investigation-print")
+      return;
+    document.body.classList.toggle("print-view", event.data.active === true);
+    fit();
+  });
+}
 const coverage = $("coverage"),
   dataset = data.metadata.dataset;
 field(
@@ -598,6 +620,7 @@ for (const id of [
   "category",
   "size",
   "weight",
+  "positive",
 ])
   $(id).addEventListener("change", render);
 $("minimum").addEventListener("input", render);
@@ -608,6 +631,7 @@ $("search").addEventListener("keydown", (event) => {
 $("fit").onclick = fit;
 $("clear").onclick = clearSelection;
 $("reset").onclick = () => {
+  $("positive").checked = false;
   $("minimum").value = "0";
   $("from-time").value = "";
   $("to-time").value = "";

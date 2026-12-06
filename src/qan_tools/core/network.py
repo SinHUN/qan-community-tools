@@ -9,6 +9,7 @@ class Network:
     chain_id: int = 1121
     rpc_url: str = "https://rpc-testnet.qanplatform.com"
     native_decimals: int = 18
+    explorer_url: str = "https://testnet.qanscan.com"
 
 
 TESTNET = Network()

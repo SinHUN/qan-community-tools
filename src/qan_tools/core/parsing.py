@@ -44,6 +44,56 @@ def hash_value(value):
     return hex_value(value, 64, "hash")
 
 
+def hex_bytes(value, field):
+    if not isinstance(value, str) or not re.fullmatch(r"0x(?:[0-9a-fA-F]{2})*", value):
+        raise QanError(f"Invalid {field}: expected hex bytes")
+    return value.lower()
+
+
+def receipt_logs(logs, row, *, recorded=False):
+    """Validate and normalize logs associated with one mined transaction."""
+    if logs is None:
+        return None
+    if not isinstance(logs, list):
+        raise QanError("Receipt logs must be an array")
+    output = {}
+    for log in logs:
+        if not isinstance(log, dict):
+            raise QanError("Receipt log must be an object")
+        if not recorded:
+            if (
+                hash_value(log.get("TransactionHash")) != row["transaction_hash"]
+                or hash_value(log.get("BlockHash")) != row["block_hash"]
+                or integer(log.get("BlockNumber"), "log block") != row["block_number"]
+                or log.get("Removed") is not False
+            ):
+                raise QanError("Receipt log does not belong to this mined transaction")
+            index = optional_integer(
+                log.get("TransactionIndex"), "log transaction index"
+            )
+            if index is not None and row["transaction_index"] not in (None, index):
+                raise QanError("Receipt log index does not match the transaction index")
+        fields = (
+            ("address", "topics", "data", "log_index")
+            if recorded
+            else ("Address", "Topics", "Data", "LogIndex")
+        )
+        emitter, topics, data, index = (log.get(field) for field in fields)
+        if not isinstance(topics, list) or len(topics) > 4:
+            raise QanError("Receipt log topics must be an array of up to four hashes")
+        index = integer(index, "log index")
+        parsed = {
+            "address": address(emitter),
+            "topics": [hash_value(topic) for topic in topics],
+            "data": hex_bytes(data, "log data"),
+            "log_index": index,
+        }
+        if index in output and output[index] != parsed:
+            raise QanError("Conflicting receipt logs share a log index")
+        output[index] = parsed
+    return [output[index] for index in sorted(output)]
+
+
 def native_value(value):
     """Exact fixed-point text, independent of the decimal context precision."""
     whole, fraction = divmod(value, 10**TESTNET.native_decimals)
@@ -67,7 +117,7 @@ def block_identity(block, number):
     return hash_value(block.get("Hash")), hash_value(block.get("ParentHash"))
 
 
-def parse_block(block, receipts):
+def parse_block(block, receipts, *, logs_by_hash=None, log_errors=None):
     """Return (rows, missing receipt hashes); reject inconsistent source data."""
     number = integer(block.get("Number"), "Number")
     block_hash, _ = block_identity(block, number)
@@ -174,6 +224,16 @@ def parse_block(block, receipts):
                 "contract_address": contract,
             }
         )
+        if logs_by_hash is not None:
+            try:
+                logs_by_hash[tx_hash] = receipt_logs(
+                    receipt.get("Logs") if receipt else None, rows[-1]
+                )
+            except QanError:
+                if log_errors is None:
+                    raise
+                logs_by_hash[tx_hash] = None
+                log_errors.append(tx_hash)
     if set(receipt_map) - set(seen):
         raise QanError("API returned receipts for transactions outside this block")
     return rows, missing

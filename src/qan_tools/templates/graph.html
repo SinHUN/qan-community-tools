@@ -39,6 +39,9 @@
       </select>
       <label for="minimum">Minimum requested native value</label
       ><input id="minimum" value="0" inputmode="decimal" maxlength="128" />
+      <label id="positive-control" for="positive" hidden>
+        <input id="positive" type="checkbox" /> Positive values only
+      </label>
       <label for="from-time">From UTC (inclusive)</label
       ><input id="from-time" type="datetime-local" step="1" />
       <label for="to-time">To UTC (exclusive)</label
@@ -71,7 +74,7 @@
       <h2>Dataset coverage</h2>
       <dl id="coverage"></dl>
       <p class="hint">
-        Circles: addresses<br />Squares: creation-receipt contracts
+        Circles: addresses<br />Squares: observed contracts
       </p>
     </aside>
     <main>

@@ -14,7 +14,7 @@ from qan_tools.graph import TransactionGraph, build, positive
 from qan_tools.transactions import ExportResult
 
 
-def read_json(path, *, max_bytes=128 * 1024 * 1024):
+def read_json(path, *, max_bytes=128 * 1024 * 1024, allow_array=False):
     max_bytes = positive(max_bytes, "max_bytes")
     try:
         with Path(path).open("rb") as stream:
@@ -22,7 +22,9 @@ def read_json(path, *, max_bytes=128 * 1024 * 1024):
         if len(raw) > max_bytes:
             raise QanError("JSON input exceeds the configured byte limit")
         value = json.loads(raw, parse_constant=_invalid_constant)
-        if not isinstance(value, dict):
+        if not isinstance(value, dict) and not (
+            allow_array and isinstance(value, list)
+        ):
             raise QanError("JSON input must be an object")
         return value
     except (ValueError, UnicodeError) as exc:
@@ -34,7 +36,18 @@ def _invalid_constant(value):
 
 
 def read_graph(path, *, labels=None, max_nodes=100_000, max_transactions=200_000):
-    data = read_json(path)
+    return load_graph(
+        read_json(path),
+        labels=labels,
+        max_nodes=max_nodes,
+        max_transactions=max_transactions,
+    )
+
+
+def load_graph(data, *, labels=None, max_nodes=100_000, max_transactions=200_000):
+    """Build the existing graph from a decoded export or graph document."""
+    if not isinstance(data, dict):
+        raise QanError("Graph input must be an object")
     metadata, rows = data.get("metadata"), data.get("transactions")
     if not isinstance(metadata, dict) or not isinstance(rows, list):
         raise QanError("Input must contain metadata and transaction rows")

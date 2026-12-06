@@ -285,3 +285,57 @@ a:hover {
     display: none;
   }
 }
+.focused > circle, .focused > rect {
+  fill: #116c59;
+  stroke: #74d9bc;
+  stroke-width: 5px;
+}
+.focused > text {
+  font-weight: 750;
+}
+.embedded #positive {
+  width: auto;
+  vertical-align: middle;
+}
+#positive-control[hidden] {
+  display: none;
+}
+.embedded.print-view header .tools,
+.embedded.print-view #controls,
+.embedded.print-view #details,
+.embedded.print-view #navigation {
+  display: none;
+}
+.embedded.print-view .layout {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: calc(100vh - 56px);
+}
+.embedded #coverage, .embedded .divider, .embedded .divider + h2 {
+  display: none;
+}
+@media (max-width: 530px) {
+  .embedded header {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    padding: 8px;
+  }
+  .embedded header .tools {
+    margin-left: 0;
+  }
+  .embedded .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 350px minmax(0, 1fr);
+    height: calc(100vh - 82px);
+  }
+  .embedded #controls {
+    grid-row: 2;
+    border: 0;
+    border-top: 1px solid #d5dde5;
+  }
+  .embedded #details {
+    top: 90px;
+    width: min(250px, 85vw);
+    max-height: 280px;
+  }
+}

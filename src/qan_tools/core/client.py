@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 from qan_tools.core.errors import QanError, RetryLaterError
 from qan_tools.core.network import TESTNET
+from qan_tools.core.parsing import address, hex_bytes, integer, utc_timestamp
 
 
 class _UnavailableResponse(Exception):
@@ -163,3 +164,18 @@ class Client:
         return self._get(
             f"/getBlockReceipts/{number}/", expected=("TransactionReceipts", list)
         )["TransactionReceipts"]
+
+    def balance(self, value, number):
+        path = f"/getBalance/{address(value)}/?BlockNumber={integer(number, 'block')}"
+        return integer(self._get(path).get("Balance"), "Balance")
+
+    def bytecode(self, value, number):
+        path = f"/getCode/{address(value)}/?BlockNumber={integer(number, 'block')}"
+        return hex_bytes(self._get(path).get("Bytecode"), "Bytecode")
+
+    def xlink_expiry(self, value):
+        data = self._get(f"/xlinkValid/{address(value)}/")
+        if "Validity" not in data:
+            raise QanError("XLINK response is missing Validity")
+        raw = data["Validity"]
+        return None if raw in (None, "<nil>") else utc_timestamp(raw)

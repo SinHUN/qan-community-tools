@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add interactive HTML and JSON address investigation reports, with resumable
+  collection, offline replay, relationship paths, contract evidence and optional
+  decoding with a supplied ABI.
+
 - Add recorded TestNet flow, dispersion and consolidation examples with browser
   screenshots, local HTML artifacts and reproducible commands.
 

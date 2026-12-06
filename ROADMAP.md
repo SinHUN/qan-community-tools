@@ -6,8 +6,9 @@ These are possible directions, with no committed scope or release schedule.
 Feasibility depends on public data coverage, documented interfaces and
 representative datasets.
 
-The current preview already includes [multi-hop tracing and graph analysis](docs/graph.md)
-and [outgoing-activity reactivation detection](docs/patterns.md).
+The toolkit includes [address investigation reports](docs/investigation.md),
+[multi-hop tracing and graph analysis](docs/graph.md), and
+[outgoing-activity reactivation detection](docs/patterns.md).
 
 ## Extensions using existing TestNet APIs
 

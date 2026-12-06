@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Address investigation · QAN Community Tools</title>
+  <style>__REPORT_STYLE__</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="topline"><span class="brand">QAN Community Tools</span><span id="network" class="network"></span></div>
+    <div class="hero">
+      <div>
+        <h1>Address investigation</h1>
+        <div id="subject" class="subject"></div>
+      </div>
+      <div class="hero-side"><span id="address-type" class="pill"></span><span id="observed-period"></span></div>
+    </div>
+  </header>
+  <nav aria-label="Report sections">
+    <a href="#overview">Overview</a><a href="#activity">Activity</a><a href="#relationships">Relationships</a><a href="#patterns">Patterns</a><a href="#contract">Contract</a><a href="#graph">Graph</a><a href="#history">Transactions</a><a href="#coverage">Coverage</a>
+  </nav>
+  <main>
+    <noscript>Enable JavaScript in your browser to read and explore this local report.</noscript>
+    <section id="overview" aria-labelledby="overview-title">
+      <div class="heading"><h2 id="overview-title">Address overview</h2></div>
+      <dl id="overview-details" class="facts"></dl>
+      <div id="metrics" class="metrics" aria-label="Activity summary"></div>
+    </section>
+    <section id="activity" aria-labelledby="activity-title">
+      <div class="heading"><h2 id="activity-title">Activity over time</h2><span id="chart-period"></span></div>
+      <div class="chart-grid">
+        <div class="panel"><h3>Transaction frequency</h3><div id="frequency"></div></div>
+        <div class="panel"><h3>Successful native value</h3><div id="values"></div></div>
+      </div>
+      <div class="chart-grid breakdowns">
+        <div class="panel"><h3>Execution status</h3><div id="statuses"></div></div>
+        <div class="panel"><h3>Requested native value</h3><div id="value-split"></div></div>
+      </div>
+      <div id="bucket-details"></div>
+    </section>
+    <section id="relationships" aria-labelledby="relationships-title">
+      <div class="heading"><h2 id="relationships-title">Direct relationships</h2></div>
+      <div class="split">
+        <div class="panel"><h3>Incoming</h3><div id="incoming"></div></div>
+        <div class="panel"><h3>Outgoing</h3><div id="outgoing"></div></div>
+      </div>
+    </section>
+    <section id="patterns" aria-labelledby="patterns-title">
+      <div class="heading"><h2 id="patterns-title">Transaction patterns</h2></div>
+      <div id="pattern-results" class="stack"></div>
+    </section>
+    <section id="contract" aria-labelledby="contract-title">
+      <div class="heading"><h2 id="contract-title">Smart contract activity</h2></div>
+      <div id="contract-details" class="stack"></div>
+    </section>
+    <section id="graph" aria-labelledby="graph-title">
+      <div class="heading"><h2 id="graph-title">Relationship graph</h2><span id="graph-summary"></span></div>
+      <iframe title="Interactive relationship graph" sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox" srcdoc="__GRAPH_FRAME__"></iframe>
+      <div id="graph-paths"></div>
+    </section>
+    <section id="history" aria-labelledby="history-title">
+      <div class="heading"><h2 id="history-title">Transaction history</h2><span id="history-count" aria-live="polite"></span></div>
+      <div class="history-tools">
+        <label>Search <input id="tx-search" type="search" placeholder="Hash, address or selector"></label>
+        <label>Direction <select id="tx-direction"><option value="">All directions</option><option>Incoming</option><option>Outgoing</option><option>Self</option></select></label>
+        <label>Status <select id="tx-status"><option value="">All statuses</option><option>Success</option><option>Failed</option><option>Unknown</option></select></label>
+        <label>Value <select id="tx-value"><option value="">All values</option><option value="positive">Positive only</option><option value="zero">Zero only</option></select></label>
+      </div>
+      <div id="transactions"></div>
+      <div class="pagination"><button id="tx-previous" type="button">Previous</button><button id="tx-next" type="button">Next</button></div>
+    </section>
+    <section id="coverage" aria-labelledby="coverage-title">
+      <div class="heading"><h2 id="coverage-title">Data coverage</h2><span id="coverage-status"></span></div>
+      <dl id="coverage-details" class="facts"></dl>
+      <div id="coverage-more"></div>
+    </section>
+  </main>
+  <footer>QAN Community Tools · Independent TestNet analysis</footer>
+  <script type="application/json" id="investigation-data">__REPORT_DATA__</script>
+  <script>__REPORT_SCRIPT__</script>
+</body>
+</html>

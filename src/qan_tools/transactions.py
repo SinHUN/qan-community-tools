@@ -8,7 +8,13 @@ from datetime import UTC, datetime
 from qan_tools import __version__
 from qan_tools.core.errors import QanError, RetryLaterError
 from qan_tools.core.network import TESTNET
-from qan_tools.core.parsing import address, block_identity, integer, parse_block
+from qan_tools.core.parsing import (
+    address,
+    block_identity,
+    integer,
+    parse_block,
+    utc_timestamp,
+)
 
 MAX_BLOCKS = 10_000
 FIELDS = (
@@ -41,6 +47,7 @@ class ExportResult:
 
     transactions: list[dict]
     metadata: dict
+    receipt_logs: dict | None = None
 
 
 def _anchored_cache(cache, first, last, end_block):
@@ -75,6 +82,7 @@ def collect(
     status="any",
     resume=False,
     progress=None,
+    include_receipt_logs=False,
 ):
     """Collect at most 10,000 blocks, inclusive; never print or exit.
 
@@ -159,6 +167,9 @@ def collect(
     cache.set_meta("job", job)
     anchored = _anchored_cache(cache, from_block, to_block, end_block)
     rows, scanned, missing_blocks, missing_receipts, errors = [], [], [], [], []
+    logs_by_hash = {} if include_receipt_logs else None
+    log_errors = []
+    first_scanned_utc = last_scanned_utc = None
     interrupted, chain_changed = False, False
     rate_limited = False
     previous_number = previous_hash = None
@@ -204,18 +215,33 @@ def collect(
                         raise
                     except QanError as exc:
                         errors.append({"block_number": number, "error": str(exc)})
-            parsed, missing = parse_block(block, receipts)
+            block_logs = {} if include_receipt_logs else None
+            block_log_errors = []
+            parsed, missing = parse_block(
+                block, receipts, logs_by_hash=block_logs, log_errors=block_log_errors
+            )
             hashes = {row["transaction_hash"] for row in parsed}
             if seen_hashes & hashes:
                 raise QanError("Transaction hash appears in more than one block")
             # Do not freeze partial receipt sets: fetch again on the next run.
             cache.put_block(number, current_hash, block, None if missing else receipts)
             seen_hashes.update(hashes)
-            rows.extend(
+            matched = [
                 row for row in parsed if _matches(row, selected, direction, status)
-            )
+            ]
+            rows.extend(matched)
+            if logs_by_hash is not None:
+                logs_by_hash.update(
+                    (row["transaction_hash"], block_logs[row["transaction_hash"]])
+                    for row in matched
+                )
+                log_errors.extend(block_log_errors)
             missing_receipts.extend(missing)
             scanned.append(number)
+            if include_receipt_logs:
+                last_scanned_utc = utc_timestamp(block["Timestamp"])
+                if first_scanned_utc is None:
+                    first_scanned_utc = last_scanned_utc
             previous_number, previous_hash = number, current_hash
             if progress:
                 progress(number, to_block, len(rows))
@@ -294,7 +320,20 @@ def collect(
         },
         "scope": "top-level transactions only; no token transfers, logs or internal execution",
     }
-    return ExportResult(rows, metadata)
+    if logs_by_hash is not None:
+        logs_by_hash = {
+            row["transaction_hash"]: logs_by_hash.get(row["transaction_hash"])
+            for row in rows
+        }
+        metadata["invalid_receipt_log_transactions"] = [
+            key for key in log_errors if key in logs_by_hash
+        ]
+        metadata["collection_method"] = "contiguous_range"
+        metadata["scanned_time_bounds"] = {
+            "first_block_utc": first_scanned_utc,
+            "last_block_utc": last_scanned_utc,
+        }
+    return ExportResult(rows, metadata, logs_by_hash)
 
 
 def _matches(row, addresses, direction, status):
@@ -310,12 +349,10 @@ def _matches(row, addresses, direction, status):
 
 def write_json(result, stream):
     """Write one JSON document, preserving nulls and exact monetary strings."""
-    json.dump(
-        {"metadata": result.metadata, "transactions": result.transactions},
-        stream,
-        indent=2,
-        allow_nan=False,
-    )
+    data = {"metadata": result.metadata, "transactions": result.transactions}
+    if result.receipt_logs is not None:
+        data["receipt_logs"] = result.receipt_logs
+    json.dump(data, stream, indent=2, allow_nan=False)
     stream.write("\n")
 
 

@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from qan_tools import __version__, graph_cli
+from qan_tools import __version__, graph_cli, investigation_cli
 from qan_tools.core.cache import Cache
 from qan_tools.core.client import Client
 from qan_tools.core.errors import QanError
@@ -30,7 +30,6 @@ def _collection_arguments(command):
         action="store_true",
         help="restore the last pinned request from --cache",
     )
-    command.add_argument("--to-block", type=int, help="inclusive end")
     command.add_argument(
         "--address",
         action="append",
@@ -38,6 +37,11 @@ def _collection_arguments(command):
         help="repeat to select addresses (case insensitive)",
     )
     command.add_argument("--output", required=True, help="output file, or - for stdout")
+    rpc_arguments(command)
+
+
+def rpc_arguments(command):
+    command.add_argument("--to-block", type=int, help="inclusive end")
     command.add_argument(
         "--cache",
         default=".qan-tools/cache.sqlite3",
@@ -92,6 +96,7 @@ def parser():
         format="json", metadata_output=None, direction="any", status="any"
     )
     graph_cli.register(commands)
+    investigation_cli.register(commands)
     return root
 
 
@@ -123,6 +128,8 @@ def main(argv=None):
     try:
         if args.command == "graph":
             return graph_cli.run(args)
+        if args.command == "investigate":
+            return investigation_cli.run(args)
         if args.command == "wallet" and not args.resume and not args.address:
             raise QanError(
                 "Wallet analysis requires --address (repeat for multiple addresses)"
