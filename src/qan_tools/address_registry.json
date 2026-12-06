@@ -80,6 +80,46 @@
       "added_date": "2026-12-06",
       "last_reviewed_date": "2026-12-06",
       "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0xefccd032b1e7fd0379337034abb59d98c84beb8d",
+      "label": "Network Fee Recipient",
+      "category": "Network Infrastructure",
+      "source": "https://testnet.qanscan.com/tx/0x79ddec9ec829de0d3c50e3ec2ff4c1eb5bc43713faba6d016618d8868fbb6024",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "QANscan state changes show fee credits in blocks 4268702 and 3170862. In both transactions, the credit equaled the transaction fee less the base fee for the gas used. The second transaction is documented at https://testnet.qanscan.com/tx/0x9b8d11437331a8c34a0b6644797a150299d4a102ba32e6cfbdf518f3ff48f8e3"
+    },
+    {
+      "chain_id": 1121,
+      "address": "0x1a8dcfe5ddf282613d46eb5d790119cecd31d972",
+      "label": "High-frequency Self-transfer Account",
+      "category": "Observed Activity",
+      "source": "https://testnet.qanscan.com/address/0x1A8DcFE5DDf282613d46eB5d790119CEcD31d972",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "QANscan shows repeated zero-value self-transfers. A self-transfer in block 4268702 on 2026-12-05 (UTC) had sender nonce 671,067."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0xd305fdb393081714fe80bf2145949e7f2ec72248",
+      "label": "High-frequency Transfer Account",
+      "category": "Observed Activity",
+      "source": "https://testnet.qanscan.com/txs?a=0xd305fdb393081714fE80Bf2145949e7f2Ec72248",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "The observed QANscan listing showed 61,616 transactions involving this address, including repeated incoming transfers of 0.0005 QANX on 2026-09-13."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0xd89c4b198b0791840a6a65331531121500a239a2",
+      "label": "High-frequency Transfer Account",
+      "category": "Observed Activity",
+      "source": "https://testnet.qanscan.com/tx/0x9815b98d0cd8ee9b8e548d525302dc21595a8260de6130f02e35c377f0dc4603",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "The cited 0.0005 QANX transfer in block 3170862 had sender nonce 42,825 in the QAN TestNet RPC response. The QANscan listing at https://testnet.qanscan.com/txs?a=0xd305fdb393081714fE80Bf2145949e7f2Ec72248 shows repeated outgoing transfers of the same value from this sender."
     }
   ]
 }
