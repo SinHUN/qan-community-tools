@@ -5,6 +5,10 @@
 - Add interactive HTML and JSON address investigation reports, with resumable
   collection, offline replay, relationship paths, contract evidence and optional
   decoding with a supplied ABI.
+- Include observed contract creator activity and pre-deployment funding paths in
+  address investigations.
+- Add a chain-scoped address label registry with bundled TestNet entries, local
+  overrides and source provenance in exports and reports.
 
 - Add recorded TestNet flow, dispersion and consolidation examples with browser
   screenshots, local HTML artifacts and reproducible commands.
