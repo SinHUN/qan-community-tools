@@ -6,9 +6,11 @@ These are possible directions, with no committed scope or release schedule.
 Feasibility depends on public data coverage, documented interfaces and
 representative datasets.
 
-The toolkit includes [address investigation reports](docs/investigation.md),
+The toolkit includes [address investigation reports with creator funding history](docs/investigation.md),
 [multi-hop tracing and graph analysis](docs/graph.md), and
-[outgoing-activity reactivation detection](docs/patterns.md).
+[outgoing-activity reactivation detection](docs/patterns.md). The
+[address label registry](docs/registry.md) supports local annotations and
+community entries backed by public sources.
 
 ## Extensions using existing TestNet APIs
 

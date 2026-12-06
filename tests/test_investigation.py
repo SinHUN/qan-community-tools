@@ -18,6 +18,69 @@ from tests.helpers import FakeClient
 
 
 class InvestigationTests(unittest.TestCase):
+    def test_creator_history_respects_chain_order_and_source_coverage(self):
+        large = 2**200 + 1
+        rows = [
+            tx(1, D, B, large),
+            tx(2, B, A, large, block=3, index=0),
+            tx(3, A, None, 0, block=3, index=1, created=C),
+            tx(4, B, A, 3, block=3, index=2),
+            tx(5, D, A, 5, status="failed"),
+            tx(6, D, A, 7, status=None, fee=None),
+            tx(7, A, A, 9),
+            tx(8, A, None, 0, created=D),
+        ]
+        report = investigation.investigate(
+            dataset(rows, complete=False, scanned=[1, 3, 5, 6, 7, 8]), C
+        )
+        history = report["creator_history"]
+        self.assertEqual(history["address"], A)
+        self.assertEqual(
+            history["creation"]["transaction_hash"], rows[2]["transaction_hash"]
+        )
+        self.assertEqual(
+            history["incoming_funding"]["relationships"][0]["successful_value_atomic"],
+            str(large + 3),
+        )
+        self.assertEqual(
+            history["activity"]["counts"]["incoming"],
+            {"success": 2, "failed": 1, "unknown": 1},
+        )
+        path = next(
+            path for path in history["upstream_funding"]["paths"] if path["depth"] == 2
+        )
+        self.assertEqual(path["addresses"], [D, B, A])
+        self.assertEqual(
+            path["transaction_hashes"], [row["transaction_hash"] for row in rows[:2]]
+        )
+        self.assertEqual(
+            [
+                row["transaction_hash"]
+                for row in history["upstream_funding"]["transactions"]
+            ],
+            path["transaction_hashes"],
+        )
+        self.assertEqual(history["other_creations"][0]["contract_address"], D)
+        self.assertEqual(
+            [item["address"] for item in history["recurring_counterparties"]], [D, B]
+        )
+        self.assertIn(path, report["graph"]["creator_funding_paths"])
+        self.assertFalse(report["coverage"]["complete_collection"])
+        self.assertEqual(report["coverage"]["uncovered_ranges"], [[2, 2], [4, 4]])
+        bounded = investigation.investigate(
+            dataset(rows), C, limits=investigation.Limits(max_depth=1, max_edges=1)
+        )
+        self.assertTrue(bounded["creator_history"]["upstream_funding"]["depth_limited"])
+        self.assertEqual(len(bounded["graph"]["transactions"]), 1)
+        self.assertEqual(bounded["graph"]["creator_funding_paths"], [])
+        self.assertIn("max_edges", bounded["graph"]["metadata"]["truncation_reasons"])
+
+    def test_creator_requires_observed_successful_creation(self):
+        result = investigation.investigate(
+            dataset([tx(1, A, None, 0, status="failed"), tx(2, A, C, 0)]), C
+        )
+        self.assertIsNone(result["creator_history"])
+
     def test_exact_wallet_totals_statuses_and_relationships(self):
         large = 2**200 + 1
         rows = [

@@ -105,6 +105,13 @@ function details(title, fill) {
   });
   return panel;
 }
+function fundingPaths(paths, title) {
+  return details(title + " · " + count(paths.length), (body) => {
+    for (const path of paths) body.append(details(
+      quantity(path.depth, "hop") + " · " + period(path.first_timestamp_utc, path.last_timestamp_utc),
+      (route) => route.append(references(path.addresses, "address"), references(path.transaction_hashes, "tx"))));
+  });
+}
 function table(headers, rows, { sortable = null, selected = null, descending = false, detailsFor = null } = {}) {
   const wrapper = element("div", null, "table-wrap"), sheet = element("table");
   const head = element("thead"), headings = element("tr"), body = element("tbody");
@@ -492,6 +499,45 @@ if (contractRelevant) {
   if (unavailable.length)
     contractPanel.append(details("Unavailable contract details", (body) => body.append(facts(unavailable))));
 }
+const creator = report.creator_history;
+if (creator) contractPanel.append(details("Creator and funding history", (body) => {
+  const funding = creator.incoming_funding;
+  const upstream = creator.upstream_funding;
+  const summary = creator.activity;
+  body.append(element("p", "Observed in the report’s source dataset. Upstream paths include only transfers ordered before creation.", "subtle"));
+  body.append(facts([
+    ["Creator", reference(creator.address, "address", false)],
+    ["Creation transaction", reference(creator.creation.transaction_hash, "tx", false)],
+    ["Created at", at(creator.creation.timestamp_utc)],
+    ["Observed activity", period(summary.first_activity_utc, summary.last_activity_utc)],
+    ["Creator transactions", count(summary.transaction_count)],
+    ["Successful incoming value", native(summary.successful_incoming_value_native)],
+    ["Successful outgoing value", native(summary.successful_outgoing_value_native)],
+    ["Known outgoing fees", summary.unknown_outgoing_fee_count ===
+      Object.values(summary.counts.outgoing).concat(Object.values(summary.counts.self)).reduce((a, b) => a + b, 0)
+      ? "Unavailable" : native(summary.known_outgoing_fee_native)],
+  ]));
+  if (funding.relationships.length) body.append(details("Incoming funding · " + count(funding.relationships.length), (panel) => {
+    panel.append(table(["Sender", "Transfers", "QANX", "First observed", "Last observed"], funding.relationships.map((row) =>
+      [reference(row.source, "address"), count(row.transaction_count), amount(row.successful_value_native),
+        at(row.first_timestamp_utc), at(row.last_timestamp_utc)])));
+    panel.append(references(funding.transactions.map((row) => row.transaction_hash), "tx"));
+  }));
+  else body.append(empty("No incoming funding observed."));
+  if (upstream.paths.length) body.append(fundingPaths(upstream.paths, "Upstream funding paths"));
+  else body.append(empty("No pre-creation funding paths observed."));
+  if (upstream.depth_limited || !upstream.search_complete)
+    body.append(element("p", "Upstream search bounded by " +
+      [...(upstream.depth_limited ? ["max_depth"] : []), ...upstream.truncation_reasons].join(", "), "subtle"));
+  if (creator.other_creations.length) body.append(details("Other observed creations · " + count(creator.other_creations.length), (panel) => {
+    panel.append(table(["Contract", "Created at", "Transaction"], creator.other_creations.map((row) =>
+      [reference(row.contract_address, "address"), at(row.timestamp_utc), reference(row.transaction_hash, "tx")])));
+  }));
+  if (creator.recurring_counterparties.length) body.append(details("Recurring counterparties · " + count(creator.recurring_counterparties.length), (panel) => {
+    panel.append(table(["Address", "Transactions"], creator.recurring_counterparties.map((row) =>
+      [reference(row.address, "address"), count(row.transaction_count)])));
+  }));
+}));
 if (contract.call_statistics.transaction_count) {
   const cs = contract.call_status_counts, total = contract.call_statistics;
   contractPanel.append(element("p", count(cs.success || 0) + " successful · " + count(cs.failed || 0)
@@ -547,6 +593,9 @@ if (multiHop.length) $("graph-paths").append(details("Chronological paths · " +
       route.append(references(path.addresses, "address"), references(path.transaction_hashes, "tx"));
     }));
 }));
+if (graph.creator_funding_paths?.length) $("graph-paths").append(
+  fundingPaths(graph.creator_funding_paths, "Creator funding paths in the graph"));
+
 let historyPage = 0, sortKey = "timestamp_utc", descending = true;
 const pageSize = 25;
 const historyOrder = new Map(report.transactions.map((row, index) => [row.transaction_hash, index]));

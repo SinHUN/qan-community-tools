@@ -1,7 +1,7 @@
 """Reusable address investigation over one collected or recorded TestNet dataset."""
 
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from qan_tools import __version__, dispersion, patterns, relationships, wallet
@@ -9,7 +9,7 @@ from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, native_value, receipt_logs
 from qan_tools.flow import trace
-from qan_tools.graph import TransactionGraph, build, positive, utc
+from qan_tools.graph import TransactionGraph, build, follows, positive, utc
 from qan_tools.graph_io import document, load_graph, read_json
 from qan_tools.investigation_contract import (
     contract_activity,
@@ -241,6 +241,97 @@ def _relationship_sections(direct, value):
     return result
 
 
+def _activity_summary(graph, rows, value, bucket):
+    return wallet.analyze(
+        ExportResult(
+            [dict(row, recipient=row["target"]) for row in rows],
+            dict(graph.metadata["dataset"], filters={}),
+        ),
+        [value],
+        bucket_seconds=bucket,
+    )["wallets"][0]
+
+
+def _creator_history(graph, creation, value, limits):
+    creator = creation["source"]
+    direct = tuple(
+        row for row in graph.transactions if creator in (row["source"], row["target"])
+    )
+    funding = tuple(
+        row
+        for row in graph.transactions
+        if row["recipient"] is not None
+        and row["source"] != row["target"]
+        and row["status"] == "success"
+        and int(row["value_atomic"]) > 0
+    )
+    incoming = tuple(row for row in funding if row["target"] == creator)
+    incoming_graph = TransactionGraph(graph.metadata, graph.nodes, incoming)
+    prior = tuple(row for row in funding if follows(row, creation))
+    upstream = trace(
+        TransactionGraph(graph.metadata, graph.nodes, prior),
+        start_address=creator,
+        direction="incoming",
+        simple_paths=True,
+        **limits.traversal(),
+    )
+    # Incoming trace searches backwards. Present steps in transfer order.
+    paths = [
+        dict(
+            path,
+            addresses=path["addresses"][::-1],
+            transaction_hashes=path["transaction_hashes"][::-1],
+        )
+        for path in upstream["paths"]
+    ]
+    other_creations = [
+        row
+        for row in direct
+        if row["source"] == creator
+        and row["activity_type"] == "contract_creation"
+        and row["target"] != value
+    ]
+    counterparties = defaultdict(list)
+    for row in direct:
+        other = row["target"] if row["source"] == creator else row["source"]
+        if other not in (None, creator):
+            counterparties[other].append(row["transaction_hash"])
+    return {
+        "address": creator,
+        "creation": creation,
+        "activity": _activity_summary(graph, direct, creator, None),
+        "recurring_counterparties": [
+            {
+                "address": other,
+                "transaction_count": len(hashes),
+                "transaction_hashes": hashes,
+            }
+            for other, hashes in sorted(
+                (
+                    (other, hashes)
+                    for other, hashes in counterparties.items()
+                    if len(hashes) > 1
+                ),
+                key=lambda item: (-len(item[1]), item[0]),
+            )
+        ],
+        "incoming_funding": {
+            "transactions": list(incoming),
+            "relationships": relationships.frequency(incoming_graph, focus=creator)[
+                "relationships"
+            ],
+        },
+        "upstream_funding": {
+            "paths": paths,
+            "transactions": upstream["transactions"],
+            "search_complete": upstream["metadata"]["search_complete"],
+            "depth_limited": upstream["metadata"]["depth_limited"],
+            "truncation_reasons": upstream["metadata"]["truncation_reasons"],
+        },
+        "other_creations": other_creations,
+    }
+
+
 def _patterns(graph, direct, value, coverage, limits):
     window, max_results = limits.window_seconds, limits.max_results
     options = dict(window_seconds=window, max_results=max_results)
@@ -316,7 +407,7 @@ def _patterns(graph, direct, value, coverage, limits):
     }
 
 
-def _focused_graph(graph, direct_rows, value, kind, limits):
+def _focused_graph(graph, direct_rows, value, kind, limits, creator):
     traced = trace(
         graph,
         start_address=value,
@@ -327,7 +418,30 @@ def _focused_graph(graph, direct_rows, value, kind, limits):
     )
     by_hash, nodes = {}, {value}
     reasons = set(traced["metadata"]["truncation_reasons"])
-    for row in [*direct_rows, *traced["transactions"]]:
+    primary = direct_rows
+    creator_rows = ()
+    upstream_paths = []
+    if creator:
+        upstream = creator["upstream_funding"]
+        primary = (creator["creation"], *direct_rows)
+        recurring = {
+            key
+            for item in creator["recurring_counterparties"]
+            for key in item["transaction_hashes"]
+        }
+        creator_rows = (
+            *reversed(upstream["transactions"]),
+            *creator["other_creations"],
+            *creator["incoming_funding"]["transactions"],
+            *(
+                row
+                for row in graph.transactions
+                if row["transaction_hash"] in recurring
+            ),
+        )
+        upstream_paths = upstream["paths"]
+        reasons.update(upstream["truncation_reasons"])
+    for row in [*primary, *creator_rows, *traced["transactions"]]:
         key = row["transaction_hash"]
         if key in by_hash:
             continue
@@ -361,6 +475,8 @@ def _focused_graph(graph, direct_rows, value, kind, limits):
         truncated=bool(reasons),
         search_complete=not reasons,
         truncation_reasons=sorted(reasons),
+        depth_limited=traced["metadata"]["depth_limited"]
+        or bool(creator and creator["upstream_funding"]["depth_limited"]),
     )
     view = TransactionGraph(metadata, tuple(selected), rows)
     paths = [
@@ -368,7 +484,15 @@ def _focused_graph(graph, direct_rows, value, kind, limits):
         for path in traced["paths"]
         if all(key in by_hash for key in path["transaction_hashes"])
     ]
-    return document(view, aggregated=True) | {"focus": value, "paths": paths}
+    return document(view, aggregated=True) | {
+        "focus": value,
+        "paths": paths,
+        "creator_funding_paths": [
+            path
+            for path in upstream_paths
+            if all(key in by_hash for key in path["transaction_hashes"])
+        ],
+    }
 
 
 def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=None):
@@ -400,15 +524,10 @@ def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=
     direct = TransactionGraph(graph.metadata, graph.nodes, direct_rows)
     coverage = _coverage(graph, len(rows))
     bucket = _bucket_seconds(direct_rows, coverage["scanned_time_bounds"])
-    summary = wallet.analyze(
-        ExportResult(
-            [dict(row, recipient=row["target"]) for row in direct_rows],
-            dict(graph.metadata["dataset"], filters={}),
-        ),
-        [value],
-        bucket_seconds=bucket,
-    )["wallets"][0]
+    summary = _activity_summary(graph, direct_rows, value, bucket)
     contract = contract_activity(value, direct_rows, rows, logs, state, abi)
+    creation = next(iter(contract["creations"]), None)
+    creator = _creator_history(graph, creation, value, limits) if creation else None
     observed_times = [
         summary["first_activity_utc"],
         summary["last_activity_utc"],
@@ -472,7 +591,7 @@ def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=
             "address_type": contract["address_type"],
             "first_activity_utc": observed_times[0] if observed_times else None,
             "last_activity_utc": observed_times[-1] if observed_times else None,
-            "creation": contract["creations"][0] if contract["creations"] else None,
+            "creation": creation,
             **state,
         },
         "activity": {
@@ -494,6 +613,7 @@ def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=
         "relationships": _relationship_sections(direct, value),
         "patterns": _patterns(graph, direct, value, coverage, limits),
         "contract": contract,
+        "creator_history": creator,
         "address_labels": {
             node["address"]: {
                 key: item
@@ -504,7 +624,7 @@ def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=
             if node["label_source"]
         },
         "graph": _focused_graph(
-            graph, direct_rows, value, contract["address_type"], limits
+            graph, direct_rows, value, contract["address_type"], limits, creator
         ),
         "transactions": transactions,
         "coverage": coverage,

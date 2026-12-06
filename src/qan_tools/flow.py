@@ -149,11 +149,11 @@ def trace(
                 )
             ):
                 continue
-            if len(hashes) >= depth:
-                frontier.add(current)
-                continue
             other = row["target"] if mode == "outgoing" else row["source"]
             if simple_paths and other in route:
+                continue
+            if len(hashes) >= depth:
+                frontier.add(current)
                 continue
             if other not in addresses and len(addresses) >= node_limit:
                 reasons.add("max_nodes")

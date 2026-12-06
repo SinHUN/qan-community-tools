@@ -53,12 +53,22 @@ relationships. Use `--max-depth` to set the number of hops.
   transactions, including when a different address received the top-level
   transaction. Repeated call sequences use consecutive observed selectors per
   caller in chain order.
+- **Creator and funding history.** A recorded successful top-level creation
+  identifies the sender and creation transaction. The report shows observed
+  creator activity, recurring direct counterparties, other contracts created by
+  that sender and positive successful native transfers into the creator.
+  Upstream paths follow transfers in chain order and end at the creator before
+  deployment. Transactions with unknown within-block order cannot establish a
+  pre-creation path. The graph includes this evidence within its node and
+  transaction limits.
 - **Coverage.** A complete block scan can still yield a selected transaction
   dataset. Targeted records and event discovery describe collected evidence
   within their bounds. A log search can only find emitting activity. Balance and
   code use the pinned height when available. XLINK is a separate current lookup
   timestamped at observation. The report covers top-level transaction value and
-  available receipt logs.
+  available receipt logs. Creator history uses the same source coverage and
+  reports traversal limits separately. Funding paths describe ordered transfers,
+  with no attribution of particular funds to the creation.
 
 Select an address or edge in the graph to view its transactions. Toggle
 **Positive values only** to hide zero-value edges. Expand a transaction's

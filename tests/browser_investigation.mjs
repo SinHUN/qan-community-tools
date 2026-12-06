@@ -54,6 +54,30 @@ try {
   assert.ok((await frame.locator("#detail-body").innerText()).includes(data.overview.address));
   await frame.locator("#mode").selectOption("individual");
   assert.ok(await frame.locator(".edge").count() >= initialEdges);
+  if (data.creator_history) {
+    const creator = data.creator_history;
+    await page.getByText("Creator and funding history", { exact: true }).click();
+    const section = page.locator("#contract");
+    await section.getByText(creator.creation.transaction_hash, { exact: true }).waitFor();
+    if (creator.upstream_funding.paths.length) {
+      await section.getByText(/^Upstream funding paths/).click();
+      const paths = section.getByText(/^\d+ hops? ·/);
+      await paths.first().waitFor();
+      assert.equal(await paths.count(), creator.upstream_funding.paths.length);
+    }
+    const label = data.address_labels?.[creator.address];
+    if (label?.label) {
+      await frame.locator("#search").fill(label.label);
+      await frame.locator("#find").click();
+      const details = await frame.locator("#detail-body").innerText();
+      assert.ok(details.includes(creator.address));
+      assert.ok(details.includes(label.label));
+      if (label.label_provenance) assert.ok(details.includes(label.label_provenance.source));
+      await page.locator("#tx-search").fill(label.label);
+      assert.ok(await page.locator("#transactions tbody tr").count() > 0);
+      await page.locator("#tx-search").fill("");
+    }
+  }
   const rows = page.locator("#transactions tbody tr:not(.tx-detail)");
   if (data.transactions.length) {
     const example = data.transactions[0];

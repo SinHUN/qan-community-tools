@@ -23,7 +23,10 @@ def render(report):
             "depth_limited",
             "truncation_reasons",
         )
-    } | {"paths": graph["paths"]}
+    } | {
+        "paths": graph["paths"],
+        "creator_funding_paths": graph.get("creator_funding_paths", []),
+    }
     data["explorer_url"] = (
         TESTNET.explorer_url if report["metadata"]["allow_explorer"] else None
     )
