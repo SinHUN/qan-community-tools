@@ -1,4 +1,15 @@
 {
   "schema_version": 1,
-  "entries": []
+  "entries": [
+    {
+      "chain_id": 1121,
+      "address": "0xdaf6c70234d49be4f73ea46b38d73b46095f3a75",
+      "label": "QAN TestNet Faucet",
+      "category": "Faucet",
+      "source": "https://faucet.qanplatform.com/",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Observed on 2026-12-06. The official faucet showed this address as the sender in an eth_estimateGas request for a 5 QANX transfer. The transfer attempt did not complete due to an RPC timeout."
+    }
+  ]
 }

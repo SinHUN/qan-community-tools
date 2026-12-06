@@ -2,7 +2,7 @@
 
 The bundled community registry is version-controlled in
 [`src/qan_tools/address_registry.json`](../src/qan_tools/address_registry.json).
-It starts empty. Add community entries only when a reliable public source
+Add community entries only when a reliable public source
 explicitly identifies the full address on the specified chain. Categories are
 open text and can describe documented faucets, project addresses, exchanges,
 bridges or validators. Funding relationships alone establish no identity or
