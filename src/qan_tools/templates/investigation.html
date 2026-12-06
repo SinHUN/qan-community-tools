@@ -19,14 +19,17 @@
     </div>
   </header>
   <nav aria-label="Report sections">
-    <a href="#overview">Overview</a><a href="#activity">Activity</a><a href="#relationships">Relationships</a><a href="#patterns">Patterns</a><a href="#contract">Contract</a><a href="#graph">Graph</a><a href="#history">Transactions</a><a href="#coverage">Coverage</a>
+    <div class="nav-inner">
+      <a href="#overview">Overview</a><a href="#activity">Activity</a><a href="#relationships">Relationships</a><a href="#patterns">Patterns</a><a href="#contract">Contract</a><a href="#graph">Graph</a><a href="#history">Transactions</a><a href="#coverage">Coverage</a>
+    </div>
   </nav>
   <main>
     <noscript>Enable JavaScript in your browser to read and explore this local report.</noscript>
     <section id="overview" aria-labelledby="overview-title">
       <div class="heading"><h2 id="overview-title">Address overview</h2></div>
-      <dl id="overview-details" class="facts"></dl>
       <div id="metrics" class="metrics" aria-label="Activity summary"></div>
+      <dl id="overview-details" class="facts" hidden></dl>
+      <div id="overview-more"></div>
     </section>
     <section id="activity" aria-labelledby="activity-title">
       <div class="heading"><h2 id="activity-title">Activity over time</h2><span id="chart-period"></span></div>
@@ -56,7 +59,10 @@
       <div id="contract-details" class="stack"></div>
     </section>
     <section id="graph" aria-labelledby="graph-title">
-      <div class="heading"><h2 id="graph-title">Relationship graph</h2><span id="graph-summary"></span></div>
+      <div class="heading">
+        <h2 id="graph-title">Relationship graph</h2>
+        <span class="graph-key"><i aria-hidden="true"></i> Investigated address</span>
+      </div>
       <iframe title="Interactive relationship graph" sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox" srcdoc="__GRAPH_FRAME__"></iframe>
       <div id="graph-paths"></div>
     </section>
@@ -72,8 +78,9 @@
       <div class="pagination"><button id="tx-previous" type="button">Previous</button><button id="tx-next" type="button">Next</button></div>
     </section>
     <section id="coverage" aria-labelledby="coverage-title">
-      <div class="heading"><h2 id="coverage-title">Data coverage</h2><span id="coverage-status"></span></div>
+      <div class="heading"><h2 id="coverage-title">Data coverage</h2><div id="coverage-status" class="coverage-status"></div></div>
       <dl id="coverage-details" class="facts"></dl>
+      <p id="coverage-note" class="subtle"></p>
       <div id="coverage-more"></div>
     </section>
   </main>

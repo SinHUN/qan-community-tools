@@ -303,6 +303,21 @@ a:hover {
 .focused > text {
   font-weight: 750;
 }
+.embedded .focused {
+  opacity: 1 !important;
+}
+.embedded .focused > circle, .embedded .focused > rect {
+  stroke-width: 6px;
+}
+.embedded .focused > text {
+  fill: #124a3f;
+  font-size: 15px;
+}
+@media (min-width: 900px) {
+  .embedded:not(.print-view) .layout {
+    grid-template-columns: 214px minmax(0, 1fr) 245px;
+  }
+}
 .embedded #positive {
   width: auto;
   vertical-align: middle;
