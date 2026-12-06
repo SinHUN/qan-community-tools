@@ -4,15 +4,9 @@ from collections import defaultdict, deque
 from copy import deepcopy
 
 from qan_tools.core.errors import QanError
-from qan_tools.core.parsing import address, hash_value
-from qan_tools.graph import (
-    TransactionGraph,
-    follows,
-    order,
-    positive,
-    select,
-    statistics,
-)
+from qan_tools.core.parsing import address, hash_value, positive
+from qan_tools.dataset import follows, order, statistics
+from qan_tools.graph import TransactionGraph, select
 
 
 def trace(

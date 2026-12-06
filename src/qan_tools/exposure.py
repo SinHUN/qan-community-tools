@@ -3,9 +3,10 @@
 from collections import defaultdict
 
 from qan_tools.core.errors import QanError
-from qan_tools.core.parsing import address
+from qan_tools.core.parsing import address, positive
+from qan_tools.dataset import statistics
 from qan_tools.flow import trace
-from qan_tools.graph import analysis_report, positive, statistics
+from qan_tools.graph import analysis_report
 from qan_tools.registry import resolve
 
 

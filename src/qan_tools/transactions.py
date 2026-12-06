@@ -2,8 +2,6 @@
 
 import csv
 import json
-from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from qan_tools import __version__
 from qan_tools.core.errors import QanError, RetryLaterError
@@ -15,40 +13,12 @@ from qan_tools.core.parsing import (
     parse_block,
     utc_timestamp,
 )
+from qan_tools.dataset import FIELDS as FIELDS
+from qan_tools.dataset import ExportResult as ExportResult
+from qan_tools.dataset import now_utc as now_utc
 from qan_tools.registry import resolve
 
 MAX_BLOCKS = 10_000
-FIELDS = (
-    "transaction_hash",
-    "block_number",
-    "block_hash",
-    "timestamp_utc",
-    "transaction_index",
-    "sender",
-    "recipient",
-    "value_atomic",
-    "value_native",
-    "status",
-    "gas_used",
-    "effective_gas_price_atomic",
-    "fee_atomic",
-    "fee_native",
-    "input_data",
-    "contract_address",
-)
-
-
-def now_utc():
-    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
-
-
-@dataclass
-class ExportResult:
-    """Rows and coverage for the requested range, including partial results."""
-
-    transactions: list[dict]
-    metadata: dict
-    receipt_logs: dict | None = None
 
 
 def _anchored_cache(cache, first, last, end_block):

@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, integer, native_value
+from qan_tools.dataset import ExportResult, now_utc
 from qan_tools.registry import resolve
-from qan_tools.transactions import ExportResult, now_utc
 
 STATUSES = ("success", "failed", "unknown")
 DIRECTIONS = ("incoming", "outgoing", "self")

@@ -3,8 +3,8 @@
 from datetime import timedelta
 
 from qan_tools.core.errors import QanError
-from qan_tools.core.parsing import address, integer
-from qan_tools.graph import positive, utc
+from qan_tools.core.parsing import address, integer, positive
+from qan_tools.dataset import utc
 
 
 def windows(rows, seconds):

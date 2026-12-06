@@ -6,9 +6,10 @@ from datetime import UTC, datetime, timedelta
 import networkx as nx
 
 from qan_tools.core.errors import QanError
-from qan_tools.core.parsing import address
+from qan_tools.core.parsing import address, positive
+from qan_tools.dataset import statistics, utc
 from qan_tools.flow import trace
-from qan_tools.graph import analysis_report, positive, statistics, utc
+from qan_tools.graph import analysis_report
 
 
 def paths(

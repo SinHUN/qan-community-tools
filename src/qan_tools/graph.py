@@ -4,58 +4,22 @@ import re
 from collections import defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 import networkx as nx
 
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, hash_value, integer, native_value
+from qan_tools.core.parsing import positive as positive
+from qan_tools.dataset import ExportResult
+from qan_tools.dataset import follows as follows
+from qan_tools.dataset import order as order
+from qan_tools.dataset import statistics as statistics
+from qan_tools.dataset import timestamp as timestamp
+from qan_tools.dataset import utc as utc
 from qan_tools.registry import analyst_labels, resolve
-from qan_tools.transactions import ExportResult
 
 ASSET = "native:1121"
-
-
-def utc(value):
-    """Parse an explicitly zoned ISO timestamp and normalize it to UTC."""
-    try:
-        result = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if result.tzinfo is None:
-            raise ValueError("timezone required")
-        return result.astimezone(UTC)
-    except (AttributeError, TypeError, ValueError, OverflowError) as exc:
-        raise QanError("Use an ISO timestamp with an explicit UTC offset or Z") from exc
-
-
-def timestamp(value):
-    return utc(value).isoformat().replace("+00:00", "Z")
-
-
-def order(row):
-    return (
-        utc(row["timestamp_utc"]),
-        row["block_number"],
-        -1 if row["transaction_index"] is None else row["transaction_index"],
-        row["transaction_hash"],
-    )
-
-
-def follows(earlier, later):
-    """Strict chain order; unknown indices cannot order transactions in one block."""
-    if utc(later["timestamp_utc"]) < utc(earlier["timestamp_utc"]):
-        return False
-    if later["block_number"] != earlier["block_number"]:
-        return later["block_number"] > earlier["block_number"]
-    left, right = earlier["transaction_index"], later["transaction_index"]
-    return left is not None and right is not None and right > left
-
-
-def positive(value, name, *, minimum=1):
-    result = integer(value, name)
-    if result < minimum:
-        raise QanError(f"{name} must be at least {minimum}")
-    return result
 
 
 def _record(row, covered):
@@ -414,29 +378,6 @@ def select(
         ],
     )
     return TransactionGraph(metadata, nodes, tuple(rows))
-
-
-def statistics(rows):
-    """Distinct transaction-value sums, not balance changes or attributed funds."""
-    unique = {row["transaction_hash"]: row for row in rows}
-    value = sum(
-        int(row["value_atomic"])
-        for row in unique.values()
-        if row["status"] == "success"
-    )
-    return {
-        "transaction_count": len(unique),
-        "successful_value_atomic": str(value),
-        "successful_value_native": native_value(value),
-        "known_fee_atomic": str(
-            sum(
-                int(row["fee_atomic"])
-                for row in unique.values()
-                if row["fee_atomic"] is not None
-            )
-        ),
-        "unknown_fee_count": sum(row["fee_atomic"] is None for row in unique.values()),
-    }
 
 
 def analysis_report(

@@ -26,6 +26,13 @@ def optional_integer(value, field):
     return None if value is None else integer(value, field)
 
 
+def positive(value, name, *, minimum=1):
+    result = integer(value, name)
+    if result < minimum:
+        raise QanError(f"{name} must be at least {minimum}")
+    return result
+
+
 def hex_value(value, size, field, *, nullable=False):
     if value is None and nullable:
         return None

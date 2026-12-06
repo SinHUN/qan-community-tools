@@ -9,9 +9,9 @@ from xml.etree import ElementTree as ET
 import networkx as nx
 
 from qan_tools.core.errors import QanError
-from qan_tools.core.parsing import address
-from qan_tools.graph import build, positive, selection_filters_rows
-from qan_tools.transactions import ExportResult
+from qan_tools.core.parsing import address, positive
+from qan_tools.dataset import FIELDS, ExportResult
+from qan_tools.graph import build, selection_filters_rows
 
 
 def read_json(path, *, max_bytes=128 * 1024 * 1024, allow_array=False):
@@ -283,8 +283,6 @@ def write_csv_tables(
         if aggregated
         else [row for row in graph.transactions if row["target"] is not None]
     )
-    from qan_tools.transactions import FIELDS
-
     fields = (
         (
             "source",

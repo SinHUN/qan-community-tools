@@ -5,7 +5,7 @@ from importlib.resources import files
 
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
-from qan_tools.graph import positive
+from qan_tools.core.parsing import positive
 from qan_tools.graph_io import document
 
 
