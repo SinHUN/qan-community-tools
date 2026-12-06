@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import networkx as nx
@@ -14,7 +15,7 @@ import networkx as nx
 from qan_tools.cli import main
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
-from qan_tools.graph import build, select
+from qan_tools.graph import TransactionGraph, build, select
 from qan_tools.graph_io import (
     read_graph,
     read_json,
@@ -121,7 +122,14 @@ class GraphExportTests(unittest.TestCase):
     def test_aggregate_xml_retains_hashes_and_exact_sums(self):
         graph = build(dataset([tx(1, value=2**200), tx(2, value=2**200)]))
         stream = StringIO()
-        write_graphml(graph, stream, aggregated=True)
+        with patch.object(
+            TransactionGraph,
+            "aggregate",
+            autospec=True,
+            side_effect=TransactionGraph.aggregate,
+        ) as aggregate:
+            write_graphml(graph, stream, aggregated=True)
+        aggregate.assert_called_once_with(graph)
         parsed = nx.parse_graphml(stream.getvalue())
         self.assertEqual(parsed[A][B]["successful_value_atomic"], str(2**201))
         self.assertEqual(len(json.loads(parsed[A][B]["transaction_hashes"])), 2)
@@ -207,6 +215,46 @@ class GraphExportTests(unittest.TestCase):
                 "output_write_pending",
                 json.loads((root / "graph.metadata.json").read_text()),
             )
+
+    def test_aggregated_csv_reuses_edges_for_the_sidecar(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "input.json"
+            with source.open("w", encoding="utf-8") as stream:
+                write_json(dataset([tx(1), tx(2)]), stream)
+            with (
+                redirect_stdout(StringIO()),
+                redirect_stderr(StringIO()),
+                patch.object(
+                    TransactionGraph,
+                    "aggregate",
+                    autospec=True,
+                    side_effect=TransactionGraph.aggregate,
+                ) as aggregate,
+            ):
+                code = main(
+                    [
+                        "graph",
+                        "build",
+                        "--input",
+                        str(source),
+                        "--format",
+                        "csv",
+                        "--aggregate",
+                        "--output",
+                        str(root / "graph"),
+                    ]
+                )
+            self.assertEqual(code, 0)
+            aggregate.assert_called_once()
+            with (root / "graph.edges.csv").open(
+                newline="", encoding="utf-8"
+            ) as stream:
+                edges = list(csv.DictReader(stream))
+            metadata = json.loads((root / "graph.metadata.json").read_text())
+            self.assertEqual(metadata["edge_count"], len(edges))
+            self.assertEqual(metadata["individual_edge_count"], 2)
+            self.assertEqual(edges[0]["transaction_count"], "2")
 
     def test_invalid_json_and_input_size_are_explicit_errors(self):
         with tempfile.TemporaryDirectory() as directory:

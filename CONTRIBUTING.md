@@ -40,6 +40,18 @@ workflow supports pushes to `main` and manual execution.
 If you submit a pull request, briefly describe the change and checks performed.
 Contributions use the project's MIT license.
 
+## Code boundaries
+
+`core` handles RPC, SQLite, network configuration and low-level parsing.
+`transactions` coordinates scans and writes transaction exports. `dataset` owns
+the shared transaction result, fields and ordering helpers used by offline
+analysis. Existing imports from `transactions` and `graph` remain supported.
+
+`investigation` composes analysis over collected or recorded data. Reuse row
+calculations directly when only part of a report is needed. The CLI modules
+share setup and writing through `cli_support`. Format-specific graph and HTML
+writers consume the analysis results.
+
 ## Optional browser checks
 
 HTML export requires no Node.js runtime. Its browser checks use a separately

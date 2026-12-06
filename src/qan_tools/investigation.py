@@ -4,7 +4,7 @@ import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
-from qan_tools import __version__, dispersion, patterns, relationships, wallet
+from qan_tools import __version__, dispersion, patterns, wallet
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, native_value, positive, receipt_logs
@@ -190,7 +190,7 @@ def _coverage(graph, source_count):
 
 
 def _relationship_sections(direct, value):
-    pairs = relationships.frequency(direct, focus=value)["relationships"]
+    pairs = direct.aggregate()
     result = {}
     for direction, side, other in (
         ("incoming", "target", "source"),
@@ -233,17 +233,6 @@ def _relationship_sections(direct, value):
             "largest_transfers": transfers[:10],
         }
     return result
-
-
-def _activity_summary(graph, rows, value, bucket):
-    return wallet.analyze(
-        ExportResult(
-            [dict(row, recipient=row["target"]) for row in rows],
-            dict(graph.metadata["dataset"], filters={}),
-        ),
-        [value],
-        bucket_seconds=bucket,
-    )["wallets"][0]
 
 
 def _creator_history(graph, creation, value, limits):
@@ -293,7 +282,9 @@ def _creator_history(graph, creation, value, limits):
     return {
         "address": creator,
         "creation": creation,
-        "activity": _activity_summary(graph, direct, creator, None),
+        "activity": wallet._summarize_address(
+            creator, direct, bucket_seconds=None, recipient_field="target"
+        ),
         "recurring_counterparties": [
             {
                 "address": other,
@@ -311,9 +302,7 @@ def _creator_history(graph, creation, value, limits):
         ],
         "incoming_funding": {
             "transactions": list(incoming),
-            "relationships": relationships.frequency(incoming_graph, focus=creator)[
-                "relationships"
-            ],
+            "relationships": incoming_graph.aggregate(),
         },
         "upstream_funding": {
             "paths": paths,
@@ -510,7 +499,9 @@ def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=
     direct = TransactionGraph(graph.metadata, graph.nodes, direct_rows)
     coverage = _coverage(graph, len(rows))
     bucket = _bucket_seconds(direct_rows, coverage["scanned_time_bounds"])
-    summary = _activity_summary(graph, direct_rows, value, bucket)
+    summary = wallet._summarize_address(
+        value, direct_rows, bucket_seconds=bucket, recipient_field="target"
+    )
     contract = contract_activity(value, direct_rows, rows, logs, state, abi)
     creation = next(iter(contract["creations"]), None)
     creator = _creator_history(graph, creation, value, limits) if creation else None

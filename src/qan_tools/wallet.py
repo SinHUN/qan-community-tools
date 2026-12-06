@@ -55,6 +55,81 @@ def _format_totals(totals):
     return result
 
 
+def _summarize_address(value, rows, *, bucket_seconds, recipient_field="recipient"):
+    """Summarize already selected rows using the caller's destination field."""
+    rows = sorted(
+        rows,
+        key=lambda row: (
+            row["timestamp_utc"],
+            row["block_number"],
+            row["transaction_index"] if row["transaction_index"] is not None else -1,
+            row["transaction_hash"],
+        ),
+    )
+    totals, daily, counterparties, gaps = _totals(), defaultdict(_totals), set(), []
+    buckets = defaultdict(_totals)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
+    previous = None
+    for row in rows:
+        is_sender = row["sender"] == value
+        recipient = row[recipient_field]
+        if is_sender and recipient == value:
+            direction = "self"
+        elif is_sender:
+            direction = "outgoing"
+        else:
+            direction = "incoming"
+        _add(totals, row, direction, is_sender)
+        _add(daily[row["timestamp_utc"][:10]], row, direction, is_sender)
+        other = recipient if is_sender else row["sender"]
+        if other is not None and other != value:
+            counterparties.add(other)
+        current_time = datetime.fromisoformat(
+            row["timestamp_utc"].replace("Z", "+00:00")
+        )
+        if bucket_seconds is not None:
+            delta = current_time - epoch
+            seconds = delta.days * 86400 + delta.seconds
+            _add(buckets[seconds // bucket_seconds], row, direction, is_sender)
+        if previous is not None:
+            prior_row, prior_time = previous
+            elapsed = current_time - prior_time
+            gaps.append(
+                {
+                    "previous_transaction_hash": prior_row["transaction_hash"],
+                    "current_transaction_hash": row["transaction_hash"],
+                    "from_utc": prior_row["timestamp_utc"],
+                    "to_utc": row["timestamp_utc"],
+                    "seconds": elapsed.days * 86400 + elapsed.seconds,
+                }
+            )
+        previous = row, current_time
+    summary = {
+        "address": value,
+        **_format_totals(totals),
+        "unique_counterparty_count": len(counterparties),
+        "counterparties": sorted(counterparties),
+        "first_activity_utc": rows[0]["timestamp_utc"] if rows else None,
+        "last_activity_utc": rows[-1]["timestamp_utc"] if rows else None,
+        "daily_activity": [
+            dict(date_utc=day, **_format_totals(daily[day])) for day in sorted(daily)
+        ],
+        "observed_gaps": gaps,
+        "max_observed_gap_seconds": max((gap["seconds"] for gap in gaps), default=None),
+    }
+    if bucket_seconds is not None:
+        summary["activity_buckets"] = [
+            dict(
+                from_utc=(epoch + timedelta(seconds=index * bucket_seconds))
+                .isoformat()
+                .replace("+00:00", "Z"),
+                **_format_totals(buckets[index]),
+            )
+            for index in sorted(buckets)
+        ]
+    return summary
+
+
 def analyze(
     result: ExportResult,
     addresses,
@@ -107,84 +182,10 @@ def analyze(
             for value in participants:
                 rows_by_address[value].append(row)
 
-    wallets = []
-    for value, rows in rows_by_address.items():
-        rows.sort(
-            key=lambda row: (
-                row["timestamp_utc"],
-                row["block_number"],
-                row["transaction_index"]
-                if row["transaction_index"] is not None
-                else -1,
-                row["transaction_hash"],
-            )
-        )
-        totals, daily, counterparties, gaps = _totals(), defaultdict(_totals), set(), []
-        buckets = defaultdict(_totals)
-        epoch = datetime(1970, 1, 1, tzinfo=UTC)
-        previous = None
-        for row in rows:
-            is_sender = row["sender"] == value
-            is_recipient = row["recipient"] == value
-            if is_sender and is_recipient:
-                direction = "self"
-            elif is_sender:
-                direction = "outgoing"
-            else:
-                direction = "incoming"
-            _add(totals, row, direction, is_sender)
-            _add(daily[row["timestamp_utc"][:10]], row, direction, is_sender)
-            other = row["recipient"] if is_sender else row["sender"]
-            if other is not None and other != value:
-                counterparties.add(other)
-            current_time = datetime.fromisoformat(
-                row["timestamp_utc"].replace("Z", "+00:00")
-            )
-            if bucket_seconds is not None:
-                delta = current_time - epoch
-                seconds = delta.days * 86400 + delta.seconds
-                _add(buckets[seconds // bucket_seconds], row, direction, is_sender)
-            if previous is not None:
-                prior_row, prior_time = previous
-                elapsed = current_time - prior_time
-                gaps.append(
-                    {
-                        "previous_transaction_hash": prior_row["transaction_hash"],
-                        "current_transaction_hash": row["transaction_hash"],
-                        "from_utc": prior_row["timestamp_utc"],
-                        "to_utc": row["timestamp_utc"],
-                        "seconds": elapsed.days * 86400 + elapsed.seconds,
-                    }
-                )
-            previous = row, current_time
-        wallets.append(
-            {
-                "address": value,
-                **_format_totals(totals),
-                "unique_counterparty_count": len(counterparties),
-                "counterparties": sorted(counterparties),
-                "first_activity_utc": rows[0]["timestamp_utc"] if rows else None,
-                "last_activity_utc": rows[-1]["timestamp_utc"] if rows else None,
-                "daily_activity": [
-                    dict(date_utc=day, **_format_totals(daily[day]))
-                    for day in sorted(daily)
-                ],
-                "observed_gaps": gaps,
-                "max_observed_gap_seconds": max(
-                    (gap["seconds"] for gap in gaps), default=None
-                ),
-            }
-        )
-        if bucket_seconds is not None:
-            wallets[-1]["activity_buckets"] = [
-                dict(
-                    from_utc=(epoch + timedelta(seconds=index * bucket_seconds))
-                    .isoformat()
-                    .replace("+00:00", "Z"),
-                    **_format_totals(buckets[index]),
-                )
-                for index in sorted(buckets)
-            ]
+    wallets = [
+        _summarize_address(value, rows, bucket_seconds=bucket_seconds)
+        for value, rows in rows_by_address.items()
+    ]
     report = {
         "metadata": {
             "schema_version": 1,

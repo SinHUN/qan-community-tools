@@ -120,15 +120,21 @@ def load_graph(
     return graph
 
 
+def _document_metadata(graph, aggregated_edges):
+    metadata = dict(
+        graph.metadata,
+        representation="individual" if aggregated_edges is None else "aggregated",
+        individual_edge_count=graph.metadata["edge_count"],
+    )
+    if aggregated_edges is not None:
+        metadata["edge_count"] = len(aggregated_edges)
+    return metadata
+
+
 def document(graph, *, aggregated=False):
-    metadata = deepcopy(graph.metadata)
-    metadata["representation"] = "aggregated" if aggregated else "individual"
-    metadata["individual_edge_count"] = graph.metadata["edge_count"]
     edges = graph.aggregate() if aggregated else None
-    if aggregated:
-        metadata["edge_count"] = len(edges)
     result = {
-        "metadata": metadata,
+        "metadata": deepcopy(_document_metadata(graph, edges)),
         "nodes": deepcopy(list(graph.nodes)),
         "transactions": deepcopy(list(graph.transactions)),
     }
@@ -172,7 +178,8 @@ def _scalar_attributes(attributes):
 
 def exchange_graph(graph, *, aggregated=False):
     result = nx.DiGraph() if aggregated else nx.MultiDiGraph()
-    metadata = document(graph, aggregated=aggregated)["metadata"]
+    edges = graph.aggregate() if aggregated else None
+    metadata = _document_metadata(graph, edges)
     result.graph["metadata_json"] = json.dumps(
         metadata, sort_keys=True, allow_nan=False
     )
@@ -185,7 +192,7 @@ def exchange_graph(graph, *, aggregated=False):
         attrs["analyst_label"] = node["label"]
         attrs["label"] = node["label"] or node["address"]
         result.add_node(node["address"], **attrs)
-    for row in graph.aggregate() if aggregated else graph.transactions:
+    for row in edges if aggregated else graph.transactions:
         if row["target"] is None:
             continue
         attrs = _scalar_attributes(row)
@@ -266,6 +273,15 @@ def write_table(rows, stream, *, fields):
 def write_csv_tables(
     graph, node_stream, edge_stream, unresolved_stream, *, aggregated=False
 ):
+    _write_csv_tables(
+        graph, node_stream, edge_stream, unresolved_stream, aggregated=aggregated
+    )
+
+
+def _write_csv_tables(
+    graph, node_stream, edge_stream, unresolved_stream, *, aggregated
+):
+    """Write the tables and return the aggregate edges when requested."""
     write_table(
         graph.nodes,
         node_stream,
@@ -278,8 +294,9 @@ def write_csv_tables(
             "label_provenance",
         ),
     )
+    edges = graph.aggregate() if aggregated else None
     rows = (
-        graph.aggregate()
+        edges
         if aggregated
         else [row for row in graph.transactions if row["target"] is not None]
     )
@@ -314,3 +331,4 @@ def write_csv_tables(
     write_table(rows, edge_stream, fields=fields)
     unresolved = [row for row in graph.transactions if row["target"] is None]
     write_table(unresolved, unresolved_stream, fields=FIELDS)
+    return edges

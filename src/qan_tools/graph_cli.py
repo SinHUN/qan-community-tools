@@ -15,9 +15,9 @@ from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
 from qan_tools.graph import select
 from qan_tools.graph_io import (
-    document,
+    _document_metadata,
+    _write_csv_tables,
     read_graph,
-    write_csv_tables,
     write_dot,
     write_gexf,
     write_graph_json,
@@ -358,8 +358,8 @@ def export_graph(args, graph, protected):
                 "CSV output paths must not overwrite graph input, labels or registry"
             )
         buffers = [StringIO(newline="") for _ in range(3)]
-        write_csv_tables(graph, *buffers, aggregated=args.aggregate)
-        metadata = document(graph, aggregated=args.aggregate)["metadata"]
+        edges = _write_csv_tables(graph, *buffers, aggregated=args.aggregate)
+        metadata = _document_metadata(graph, edges)
         atomic_write(
             paths[3],
             lambda stream: json.dump(
