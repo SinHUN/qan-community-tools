@@ -14,6 +14,48 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 class ExampleTests(unittest.TestCase):
+    def test_address_investigation_artifacts_are_reproducible(self):
+        args = [
+            "investigate",
+            "--address",
+            "0xdb9eb226f658f39a8a998e278f195ea5780fe228",
+            "--input",
+            str(EXAMPLES / "address-investigation-data.json"),
+            "--labels",
+            str(EXAMPLES / "testnet-multistep-labels.json"),
+            "--window-seconds",
+            "30",
+            "--max-depth",
+            "2",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            for name in (
+                "address-investigation.json",
+                "html/address-investigation.html",
+            ):
+                expected = EXAMPLES / name
+                output = Path(directory) / expected.name
+                with redirect_stderr(StringIO()):
+                    self.assertEqual(main([*args, "--output", str(output)]), 0)
+                self.assertEqual(
+                    output.read_text(encoding="utf-8"),
+                    expected.read_text(encoding="utf-8"),
+                )
+            report = json.loads(
+                (Path(directory) / "address-investigation.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+        self.assertEqual(report["coverage"]["scanned_ranges"], [[3072781, 3072791]])
+        self.assertEqual(report["coverage"]["source_transaction_count"], 47)
+        self.assertTrue(report["coverage"]["selected_transactions"])
+        self.assertEqual(report["activity"]["transaction_count"], 27)
+        self.assertEqual(report["activity"]["zero_value_count"], 3)
+        self.assertEqual(
+            report["activity"]["successful_outgoing_value_atomic"], "11500000000000000"
+        )
+        self.assertEqual(report["graph"]["metadata"]["transaction_count"], 42)
+
     def test_synthetic_commands_are_reproducible(self):
         source = str(EXAMPLES / "synthetic-transactions.json")
         address = "0x" + "a" * 40

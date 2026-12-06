@@ -8,32 +8,17 @@ transactions, explore address relationships and prepare reproducible datasets.
 Currently supports QAN TestNet through read-only public data access, with a
 command-line interface and Python library. Not an official QANplatform SDK.
 
-## Visual investigation example
+## Address investigation example
 
-![Recorded QAN TestNet transactions: one source, three branches and a shared destination](examples/images/testnet-flow.png)
+![Address Investigation Report overview for a QAN TestNet address](examples/images/address-investigation-overview.png)
 
-One address sends to three intermediate addresses, which later send to a shared
-destination. The six successful TestNet transactions span 18 seconds; each arrow
-represents 0.0005 native units.
+Explore 27 observed transactions, including three zero-value self-transactions,
+in QAN TestNet blocks 3072781–3072791. The report brings activity charts, repeated
+amounts, counterparties and a two-hop graph into one place.
 
-This example shows how chronological paths, dispersion and consolidation reveal
-relationships across multiple transactions. The labels describe roles in this
-selected graph. Transaction order and matching amounts do not establish which
-incoming funds paid for a later transfer.
-
-### Multi-step transaction investigation
-
-![Recorded QAN TestNet two-hop trace with 16 addresses, three relay branches and a shared recipient](examples/images/testnet-multistep.png)
-
-A two-hop trace connects **16 addresses through 17 successful transactions**.
-Three relay addresses distribute to further recipients; Relays A and B converge
-at Shared. Parallel edges to D3 preserve two separate transfers.
-
-Recorded TestNet blocks **3072781–3072788**, spanning **2026-09-05,
-11:44:38–11:45:20 UTC**. Labels describe roles within each example.
-
-[Explore the visual examples](examples/README.md) for exact ranges, reproduction
-commands and downloadable HTML graphs that open locally without installation.
+[Downloadable HTML report](examples/html/address-investigation.html) ·
+[Structured JSON](examples/address-investigation.json) ·
+[Coverage, screenshots and reproduction](examples/README.md#address-investigation-report)
 
 ## Application areas
 
@@ -49,6 +34,13 @@ The toolkit's capabilities can support the following research and review tasks:
 | **Public Sector Research** | Collect public transaction data and examine transaction networks for analytical studies. |
 
 ## Features
+
+### Address Investigation Report
+
+Investigate a wallet or smart contract in one command. Generate an interactive
+HTML report and structured JSON with activity, counterparties, patterns,
+contract observations and a searchable transaction history. Replay recorded
+data offline. [Investigation guide](docs/investigation.md)
 
 ### Transaction Exporter
 
@@ -128,6 +120,15 @@ qan-tools --help
 
 ## Quick start
 
+### Investigate an address
+
+```console
+qan-tools investigate --address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --input examples/address-investigation-data.json --output report.html
+```
+
+Open the HTML file in a browser. Use `--last-blocks 1000` in place of
+`--input` for a live scan, or choose `--format json` for structured output.
+
 ### Export transactions
 
 Collect the last 100 blocks as JSON, then export the same pinned range as CSV:
@@ -189,6 +190,7 @@ Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 | [Collection and recovery](docs/usage.md) | Block ranges, filters, cache, resume and Python usage |
 | [Transaction export schema](docs/export-schema.md) | CSV/JSON fields, exact amounts and coverage metadata |
 | [Wallet activity](docs/wallet.md) | Report fields and counting rules |
+| [Address investigation](docs/investigation.md) | Live and offline reports, state, receipt logs and ABI decoding |
 | [Transaction graphs and analysis](docs/graph.md) | Tracing, relationships, dispersion, consolidation, exposure and graph formats |
 | [Transaction patterns](docs/patterns.md) | Detection methods, parameters and coverage requirements |
 | [Local HTML graphs](docs/html.md) | Viewer controls, selection and filtering |

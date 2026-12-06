@@ -4,6 +4,42 @@ Explore real QAN TestNet transaction relationships, from a five-address flow to
 a broader two-hop trace across 16 addresses. No code or live connection is needed
 to read the previews or open the bundled HTML graphs.
 
+## Address Investigation Report
+
+[HTML report](html/address-investigation.html) ·
+[Structured JSON](address-investigation.json) ·
+[Recorded input](address-investigation-data.json)
+
+On GitHub, choose **Download raw** on the HTML file page, then open the file in
+a modern browser. Start with **Activity** to see how transaction frequency and
+native value change. Use **Patterns** to see the repeated 0.0005 QANX transfers,
+then select a node in **Graph** to follow two-hop connections. The subject had
+27 direct transactions, including three zero-value self-transactions, across 19
+distinct direct counterparties.
+
+![Report overview with observed activity and native values](images/address-investigation-overview.png)
+
+![Transaction frequency, successful native values and activity breakdowns](images/address-investigation-charts.png)
+
+![Embedded transaction graph with the investigated address selected](images/address-investigation-graph.png)
+
+The original QAN TestNet recording was collected on 2026-12-05 from
+`getBlockByNumber` and `getBlockReceipts`. This example uses blocks
+**3072781–3072791 inclusive**, whose timestamps span **2026-09-05
+11:44:38–11:45:38 UTC**. All 11 blocks and 240 receipts were collected. The
+bundled input retains 47 transactions, including all 27 direct transactions for
+the subject plus empty-calldata transactions between addresses from the
+[multi-step example](#multi-step-transaction-investigation). The focused view
+shows 42 transactions across 26 addresses. The bundled report leaves historical
+state fields and receipt log data unavailable.
+
+Reproduce both outputs offline from the repository root:
+
+```console
+qan-tools investigate --address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --input examples/address-investigation-data.json --labels examples/testnet-multistep-labels.json --window-seconds 30 --max-depth 2 --output report.html
+qan-tools investigate --address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --input examples/address-investigation-data.json --labels examples/testnet-multistep-labels.json --window-seconds 30 --max-depth 2 --output report.json
+```
+
 ## Open a graph
 
 Download an HTML file from the table and open it in a modern browser. On GitHub,
