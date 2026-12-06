@@ -35,8 +35,9 @@ class ExampleTests(unittest.TestCase):
             ):
                 expected = EXAMPLES / name
                 output = Path(directory) / expected.name
-                with redirect_stderr(StringIO()):
-                    self.assertEqual(main([*args, "--output", str(output)]), 0)
+                with redirect_stderr(StringIO()) as stderr:
+                    self.assertEqual(main([*args, "--output", str(output)]), 2)
+                self.assertIn("incomplete source transactions", stderr.getvalue())
                 self.assertEqual(
                     output.read_text(encoding="utf-8"),
                     expected.read_text(encoding="utf-8"),
@@ -46,9 +47,19 @@ class ExampleTests(unittest.TestCase):
                     encoding="utf-8"
                 )
             )
-        self.assertEqual(report["coverage"]["scanned_ranges"], [[3072781, 3072791]])
-        self.assertEqual(report["coverage"]["source_transaction_count"], 47)
-        self.assertTrue(report["coverage"]["selected_transactions"])
+        coverage = report["coverage"]
+        self.assertEqual(coverage["scanned_ranges"], [[3072781, 3072791]])
+        self.assertTrue(coverage["complete_collection"])
+        self.assertFalse(coverage["source_truncated"])
+        self.assertTrue(coverage["source_rows_omitted"])
+        self.assertTrue(coverage["selected_transactions"])
+        self.assertEqual(coverage["source_transaction_count"], 47)
+        self.assertEqual(report["graph"]["metadata"]["dataset"]["result_count"], 240)
+        for pattern in ("reactivation", "activity_change"):
+            self.assertEqual(
+                report["patterns"][pattern]["unavailable"],
+                "Requires complete outgoing coverage",
+            )
         self.assertEqual(report["activity"]["transaction_count"], 27)
         self.assertEqual(report["activity"]["zero_value_count"], 3)
         self.assertEqual(

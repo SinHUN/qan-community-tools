@@ -14,9 +14,10 @@ qan-tools investigate --address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --las
 Use `--from-block` and `--to-block` for an inclusive range. Use `--resume` with
 the same `--cache` and RPC URL to restore the most recent unfiltered scan when
 its pinned block is unchanged. The collector supports up to 10,000 blocks per
-run. `--no-state` skips balance, bytecode and XLINK lookups. A partial collection
-or truncated input still writes a report and exits with status 2. Interruption
-exits with status 130. Optional state errors appear in coverage.
+run. `--no-state` skips balance, bytecode and XLINK lookups. A partial collection,
+truncated input or input with omitted transaction rows still produces a report
+and exits with status 2. Interruption exits with status 130. Optional state
+errors appear in coverage.
 
 ```console
 qan-tools investigate --address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --input recorded.json --format json --output report.json

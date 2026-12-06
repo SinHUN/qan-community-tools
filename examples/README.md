@@ -33,7 +33,9 @@ the subject plus empty-calldata transactions between addresses from the
 shows 42 transactions across 26 addresses. The bundled report leaves historical
 state fields and receipt log data unavailable.
 
-Reproduce both outputs offline from the repository root:
+Reproduce both outputs offline from the repository root. Each command writes
+its report and exits with status 2 because the recording retains 47 of the
+240 collected transactions.
 
 ```console
 qan-tools investigate --address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --input examples/address-investigation-data.json --labels examples/testnet-multistep-labels.json --window-seconds 30 --max-depth 2 --output report.html
