@@ -400,7 +400,7 @@ class InvestigationTests(unittest.TestCase):
                 "--output",
             ]
             with (
-                patch("qan_tools.investigation_cli.Client", side_effect=AssertionError),
+                patch("qan_tools.cli_support.Client", side_effect=AssertionError),
                 patch("sys.stderr", new_callable=io.StringIO),
             ):
                 self.assertEqual(main([*args, str(html)]), 2)

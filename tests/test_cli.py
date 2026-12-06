@@ -19,7 +19,9 @@ class CliTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
         self.cache = self.directory / "cache.sqlite3"
         self.client = FakeClient()
-        self.patch_client = patch("qan_tools.cli.Client", return_value=self.client)
+        self.patch_client = patch(
+            "qan_tools.cli_support.Client", return_value=self.client
+        )
         self.patch_client.start()
         self.addCleanup(self.patch_client.stop)
         self.stdout, self.stderr = StringIO(), StringIO()
@@ -64,6 +66,42 @@ class CliTests(unittest.TestCase):
             self.invoke("--resume", "--format", "json", "--output", "-"), 0
         )
         self.assertEqual(len(json.loads(self.stdout.getvalue())["transactions"]), 3)
+
+    def test_investigation_resumes_export_cache_and_keeps_stdout_clean(self):
+        output = self.directory / "transactions.json"
+        recording = self.directory / "recording.json"
+        self.assertEqual(
+            self.invoke(
+                "--last-blocks", "1", "--format", "json", "--output", str(output)
+            ),
+            0,
+        )
+        sender = json.loads(output.read_text())["transactions"][0]["sender"]
+        with redirect_stdout(self.stdout), redirect_stderr(self.stderr):
+            code = main(
+                [
+                    "investigate",
+                    "--cache",
+                    str(self.cache),
+                    "--address",
+                    sender,
+                    "--resume",
+                    "--no-state",
+                    "--record",
+                    str(recording),
+                    "--format",
+                    "json",
+                    "--output",
+                    "-",
+                ]
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(self.client.receipt_calls, [12])
+        self.assertEqual(
+            json.loads(self.stdout.getvalue())["overview"]["address"], sender
+        )
+        self.assertIsNone(json.loads(recording.read_text())["address_state"])
+        self.assertIn("1 source transactions", self.stderr.getvalue())
 
     def test_stdout_csv_requires_sidecar(self):
         self.assertEqual(self.invoke("--last-blocks", "1", "--output", "-"), 1)

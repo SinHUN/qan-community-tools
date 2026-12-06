@@ -2,17 +2,21 @@
 
 import argparse
 import json
-import os
 import sqlite3
 import sys
-import tempfile
 from pathlib import Path
 
 from qan_tools import __version__, graph_cli, investigation_cli, registry
-from qan_tools.core.cache import Cache
-from qan_tools.core.client import Client
+from qan_tools.cli_support import (
+    atomic_write,
+    progress_reporter,
+    registry_argument,
+    rpc_arguments,
+    scan_resources,
+    write_json_report,
+    write_output,
+)
 from qan_tools.core.errors import QanError
-from qan_tools.core.network import TESTNET
 from qan_tools.transactions import collect, write_csv, write_json
 from qan_tools.wallet import analyze
 
@@ -39,35 +43,6 @@ def _collection_arguments(command):
     command.add_argument("--output", required=True, help="output file, or - for stdout")
     rpc_arguments(command)
     registry_argument(command)
-
-
-def registry_argument(command):
-    command.add_argument("--registry", help="local chain-scoped address registry JSON")
-
-
-def rpc_arguments(command):
-    command.add_argument("--to-block", type=int, help="inclusive end")
-    command.add_argument(
-        "--cache",
-        default=".qan-tools/cache.sqlite3",
-        help="local SQLite checkpoint file",
-    )
-    command.add_argument(
-        "--rpc-url",
-        default=TESTNET.rpc_url,
-        help="explicit override; must report TestNet chain ID 1121",
-    )
-    command.add_argument(
-        "--timeout",
-        type=float,
-        default=20,
-        help="request timeout in seconds (default: 20)",
-    )
-    command.add_argument(
-        "--quiet",
-        action="store_true",
-        help="suppress progress, keeping final summary and errors",
-    )
 
 
 def parser():
@@ -116,28 +91,6 @@ def parser():
     return root
 
 
-def _atomic_write(path, write):
-    """Replace each output only after its full content has been written."""
-    path = Path(path)
-    temp = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            newline="",
-            dir=path.parent,
-            prefix=path.name + ".",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            temp = Path(handle.name)
-            write(handle)
-        os.replace(temp, path)
-    finally:
-        if temp is not None:
-            temp.unlink(missing_ok=True)
-
-
 def main(argv=None):
     root = parser()
     args = root.parse_args(argv)
@@ -155,15 +108,13 @@ def main(argv=None):
                 if local_registry is None
                 else local_registry
             )
-            if args.output == "-":
-                selected.write_json(sys.stdout)
-            else:
-                if (
-                    args.registry
-                    and Path(args.output).resolve() == Path(args.registry).resolve()
-                ):
-                    raise QanError("Registry input and output paths must be different")
-                _atomic_write(args.output, selected.write_json)
+            if (
+                args.output != "-"
+                and args.registry
+                and Path(args.output).resolve() == Path(args.registry).resolve()
+            ):
+                raise QanError("Registry input and output paths must be different")
+            write_output(args.output, selected.write_json)
             return 0
         if args.command == "wallet" and not args.resume and not args.address:
             raise QanError(
@@ -193,19 +144,10 @@ def main(argv=None):
                 raise QanError(f"Output directory does not exist: {path.parent}")
             if path.exists() and not path.is_file():
                 raise QanError(f"Output path is not a file: {path}")
-        client = Client(args.rpc_url, timeout=args.timeout)
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-
-        def progress(number, end, count):
-            if not args.quiet:
-                print(
-                    f"Block {number}/{end}; {count} matching transactions",
-                    file=sys.stderr,
-                )
-
-        with Cache(
-            cache_path, {"rpc_url": client.base_url, "chain_id": TESTNET.chain_id}
-        ) as cache:
+        progress = progress_reporter(
+            quiet=args.quiet, description="matching transactions"
+        )
+        with scan_resources(args) as (client, cache):
             wallet_addresses = args.address
             if args.command == "wallet" and args.resume and not wallet_addresses:
                 job = cache.get_meta("job") or {}
@@ -240,21 +182,17 @@ def main(argv=None):
             )
 
             def write_report(_result, stream):
-                json.dump(report, stream, indent=2, allow_nan=False)
-                stream.write("\n")
+                write_json_report(report, stream)
 
             write = write_report
         # Two files cannot be atomically replaced together. Mark the sidecar
         # incomplete until the corresponding data has been fully written.
         if sidecar:
             pending = dict(result.metadata, complete=False, output_write_pending=True)
-            _atomic_write(sidecar, lambda handle: json.dump(pending, handle, indent=2))
-        if args.output == "-":
-            write(result, sys.stdout)
-        else:
-            _atomic_write(args.output, lambda handle: write(result, handle))
+            atomic_write(sidecar, lambda handle: json.dump(pending, handle, indent=2))
+        write_output(args.output, lambda handle: write(result, handle))
         if sidecar:
-            _atomic_write(
+            atomic_write(
                 sidecar, lambda handle: json.dump(result.metadata, handle, indent=2)
             )
         state = "complete" if result.metadata["complete"] else "INCOMPLETE"

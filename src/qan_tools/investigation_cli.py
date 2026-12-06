@@ -4,18 +4,21 @@ import sys
 from pathlib import Path
 
 from qan_tools import investigation
-from qan_tools.core.cache import Cache
-from qan_tools.core.client import Client
+from qan_tools.cli_support import (
+    atomic_write,
+    progress_reporter,
+    registry_argument,
+    rpc_arguments,
+    scan_resources,
+    write_output,
+)
 from qan_tools.core.errors import QanError
-from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address
 from qan_tools.graph_io import read_json
 from qan_tools.registry import load_registry, read_labels
 
 
 def register(commands):
-    from qan_tools.cli import registry_argument, rpc_arguments
-
     command = commands.add_parser(
         "investigate",
         help="build an interactive HTML or structured JSON address report",
@@ -64,8 +67,6 @@ def register(commands):
 
 
 def run(args):
-    from qan_tools.cli import _atomic_write
-
     value = address(args.address)
     limits = investigation.Limits(
         **{key: getattr(args, key) for key in vars(investigation.Limits())}
@@ -102,20 +103,10 @@ def run(args):
     if args.input:
         dataset = investigation.read_dataset(args.input)
     else:
-        client = Client(args.rpc_url, timeout=args.timeout)
-        cache_path = Path(args.cache)
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-
-        def progress(number, end, count):
-            if not args.quiet:
-                print(
-                    f"Block {number}/{end}; {count} source transactions",
-                    file=sys.stderr,
-                )
-
-        with Cache(
-            cache_path, {"rpc_url": client.base_url, "chain_id": TESTNET.chain_id}
-        ) as cache:
+        progress = progress_reporter(
+            quiet=args.quiet, description="source transactions"
+        )
+        with scan_resources(args) as (client, cache):
             dataset = investigation.collect_dataset(
                 client,
                 cache,
@@ -128,7 +119,7 @@ def run(args):
                 progress=progress,
             )
         if args.record:
-            _atomic_write(
+            atomic_write(
                 args.record, lambda stream: investigation.write_json(dataset, stream)
             )
     result = investigation.investigate(
@@ -140,10 +131,7 @@ def run(args):
     write = (
         investigation.write_json if format_name == "json" else investigation.write_html
     )
-    if args.output == "-":
-        write(result, sys.stdout)
-    else:
-        _atomic_write(args.output, lambda stream: write(result, stream))
+    write_output(args.output, lambda stream: write(result, stream))
     coverage = result["coverage"]
     incomplete_source = coverage["source_truncated"] or coverage["source_rows_omitted"]
     complete = coverage["complete_collection"] and not incomplete_source

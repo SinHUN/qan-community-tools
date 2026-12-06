@@ -5,6 +5,12 @@ import sys
 from pathlib import Path
 
 from qan_tools import dispersion, exposure, patterns, relationships
+from qan_tools.cli_support import (
+    atomic_write,
+    registry_argument,
+    write_json_report,
+    write_output,
+)
 from qan_tools.core.errors import QanError
 from qan_tools.flow import trace
 from qan_tools.graph import select
@@ -21,8 +27,6 @@ from qan_tools.registry import load_registry, read_labels
 
 
 def input_arguments(command):
-    from qan_tools.cli import registry_argument
-
     command.add_argument(
         "--input", required=True, help="local transaction-export or graph JSON"
     )
@@ -231,8 +235,6 @@ def traversal(args):
 
 
 def run(args):
-    from qan_tools.cli import _atomic_write
-
     protected = {
         Path(path).resolve()
         for path in (args.input, args.labels, args.registry)
@@ -321,14 +323,7 @@ def run(args):
                 bucket_seconds=args.bucket_seconds,
             )
 
-    def write(stream):
-        json.dump(report, stream, indent=2, allow_nan=False)
-        stream.write("\n")
-
-    if args.output == "-":
-        write(sys.stdout)
-    else:
-        _atomic_write(args.output, write)
+    write_output(args.output, lambda stream: write_json_report(report, stream))
     metadata = report["metadata"]
     complete = (
         metadata["dataset"]["complete"]
@@ -345,8 +340,6 @@ def run(args):
 
 def export_graph(args, graph, protected):
     from io import StringIO
-
-    from qan_tools.cli import _atomic_write
 
     if args.format == "csv":
         if args.output == "-":
@@ -367,7 +360,7 @@ def export_graph(args, graph, protected):
         buffers = [StringIO(newline="") for _ in range(3)]
         write_csv_tables(graph, *buffers, aggregated=args.aggregate)
         metadata = document(graph, aggregated=args.aggregate)["metadata"]
-        _atomic_write(
+        atomic_write(
             paths[3],
             lambda stream: json.dump(
                 dict(metadata, output_write_pending=True),
@@ -377,10 +370,10 @@ def export_graph(args, graph, protected):
             ),
         )
         for path, buffer in zip(paths, buffers):
-            _atomic_write(
+            atomic_write(
                 path, lambda stream, buffer=buffer: stream.write(buffer.getvalue())
             )
-        _atomic_write(
+        atomic_write(
             paths[3],
             lambda stream: json.dump(metadata, stream, indent=2, allow_nan=False),
         )
@@ -402,13 +395,10 @@ def export_graph(args, graph, protected):
                 "dot": write_dot,
                 "json": write_graph_json,
             }[args.format]
-        if args.output == "-":
-            writer(graph, sys.stdout, aggregated=args.aggregate)
-        else:
-            _atomic_write(
-                args.output,
-                lambda stream: writer(graph, stream, aggregated=args.aggregate),
-            )
+        write_output(
+            args.output,
+            lambda stream: writer(graph, stream, aggregated=args.aggregate),
+        )
     complete = (
         graph.metadata["dataset"]["complete"]
         and not graph.metadata.get("truncated")
