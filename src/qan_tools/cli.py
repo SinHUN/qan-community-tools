@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from qan_tools import __version__, graph_cli, investigation_cli
+from qan_tools import __version__, graph_cli, investigation_cli, registry
 from qan_tools.core.cache import Cache
 from qan_tools.core.client import Client
 from qan_tools.core.errors import QanError
@@ -38,6 +38,11 @@ def _collection_arguments(command):
     )
     command.add_argument("--output", required=True, help="output file, or - for stdout")
     rpc_arguments(command)
+    registry_argument(command)
+
+
+def registry_argument(command):
+    command.add_argument("--registry", help="local chain-scoped address registry JSON")
 
 
 def rpc_arguments(command):
@@ -97,6 +102,17 @@ def parser():
     )
     graph_cli.register(commands)
     investigation_cli.register(commands)
+    registry_command = commands.add_parser(
+        "registry", help="export local address labels"
+    )
+    actions = registry_command.add_subparsers(dest="registry_action", required=True)
+    export_registry = actions.add_parser(
+        "export", help="write the bundled or a local registry"
+    )
+    registry_argument(export_registry)
+    export_registry.add_argument(
+        "--output", required=True, help="output file, or - for stdout"
+    )
     return root
 
 
@@ -130,6 +146,25 @@ def main(argv=None):
             return graph_cli.run(args)
         if args.command == "investigate":
             return investigation_cli.run(args)
+        local_registry = (
+            registry.load_registry(args.registry) if args.registry else None
+        )
+        if args.command == "registry":
+            selected = (
+                registry.community_registry()
+                if local_registry is None
+                else local_registry
+            )
+            if args.output == "-":
+                selected.write_json(sys.stdout)
+            else:
+                if (
+                    args.registry
+                    and Path(args.output).resolve() == Path(args.registry).resolve()
+                ):
+                    raise QanError("Registry input and output paths must be different")
+                _atomic_write(args.output, selected.write_json)
+            return 0
         if args.command == "wallet" and not args.resume and not args.address:
             raise QanError(
                 "Wallet analysis requires --address (repeat for multiple addresses)"
@@ -149,6 +184,10 @@ def main(argv=None):
             paths.append(Path(sidecar).resolve())
         if len(set(paths)) != len(paths):
             raise QanError("Output, metadata and cache paths must be different")
+        if args.registry and Path(args.registry).resolve() in paths:
+            raise QanError(
+                "Registry, output, metadata and cache paths must be different"
+            )
         for path in paths[1:]:
             if not path.parent.is_dir():
                 raise QanError(f"Output directory does not exist: {path.parent}")
@@ -188,12 +227,16 @@ def main(argv=None):
                 status=args.status,
                 resume=args.resume,
                 progress=progress,
+                registry=local_registry,
             )
         write = write_csv if args.format == "csv" else write_json
         report = None
         if args.command == "wallet":
             report = analyze(
-                result, wallet_addresses, include_transactions=args.include_transactions
+                result,
+                wallet_addresses,
+                include_transactions=args.include_transactions,
+                registry=local_registry,
             )
 
             def write_report(_result, stream):

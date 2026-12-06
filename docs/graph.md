@@ -30,7 +30,8 @@ Successful creation receipts identify contract nodes and the creation edge's tar
 An unresolved null recipient remains in `transactions` and is listed in
 `unresolved_transaction_hashes`; it creates no artificial address node. Nonempty
 input is recorded as `input_call`, without assuming the target's account type.
-Analyst labels/categories are plain annotations with `label_source: analyst`.
+Analyst labels and categories use `label_source: analyst`. Use `--registry` or
+`registry=` for [chain-scoped labels with provenance](registry.md).
 
 ## Coverage and selection
 
@@ -174,7 +175,7 @@ By default all transaction statuses and zero-value calls are relationships;
 status/value filters can restrict the selection. Failed attempts never enter
 successful-value sums.
 
-Reference labels/categories come only from the analyst. References without activity
+References can use registry labels or analyst annotations. References without activity
 in the selected dataset are listed separately. Shared transactions are counted once
 in report-wide totals, and resource budgets apply across references. The Python API
 is `qan_tools.exposure.analyze()`. No risk score or ownership classification is

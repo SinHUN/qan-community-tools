@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, integer, native_value
+from qan_tools.registry import resolve
 from qan_tools.transactions import ExportResult, now_utc
 
 STATUSES = ("success", "failed", "unknown")
@@ -55,7 +56,12 @@ def _format_totals(totals):
 
 
 def analyze(
-    result: ExportResult, addresses, *, include_transactions=False, bucket_seconds=None
+    result: ExportResult,
+    addresses,
+    *,
+    include_transactions=False,
+    bucket_seconds=None,
+    registry=None,
 ):
     """Return a JSON-serializable wallet report without further API requests.
 
@@ -191,6 +197,19 @@ def analyze(
         },
         "wallets": wallets,
     }
+    annotations = resolve(
+        TESTNET.chain_id,
+        set(selected)
+        | {
+            row.get(key)
+            for row in matching
+            for key in ("sender", "recipient", "contract_address")
+        },
+        registry=registry,
+        recorded=source.get("address_labels"),
+    )
+    if annotations:
+        report["metadata"]["address_labels"] = annotations
     if include_transactions:
         report["transactions"] = matching
     return report

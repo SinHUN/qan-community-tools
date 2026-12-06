@@ -11,16 +11,18 @@ from qan_tools.graph import select
 from qan_tools.graph_io import (
     document,
     read_graph,
-    read_json,
     write_csv_tables,
     write_dot,
     write_gexf,
     write_graph_json,
     write_graphml,
 )
+from qan_tools.registry import load_registry, read_labels
 
 
 def input_arguments(command):
+    from qan_tools.cli import registry_argument
+
     command.add_argument(
         "--input", required=True, help="local transaction-export or graph JSON"
     )
@@ -30,6 +32,7 @@ def input_arguments(command):
     command.add_argument(
         "--labels", help="local JSON mapping addresses to label/category objects"
     )
+    registry_argument(command)
     command.add_argument(
         "--node-limit",
         type=int,
@@ -230,15 +233,21 @@ def traversal(args):
 def run(args):
     from qan_tools.cli import _atomic_write
 
-    protected = {Path(args.input).resolve()}
-    if args.labels:
-        protected.add(Path(args.labels).resolve())
+    protected = {
+        Path(path).resolve()
+        for path in (args.input, args.labels, args.registry)
+        if path
+    }
     if args.output != "-" and Path(args.output).resolve() in protected:
-        raise QanError("Graph input/labels and output paths must be different")
-    labels = None if args.labels is None else read_json(args.labels)
+        raise QanError(
+            "Graph input, labels, registry and output paths must be different"
+        )
+    labels = read_labels(args.labels) if args.labels else None
+    registry = load_registry(args.registry) if args.registry else None
     graph = read_graph(
         args.input,
         labels=labels,
+        registry=registry,
         max_nodes=args.node_limit,
         max_transactions=args.transaction_limit,
     )
@@ -287,6 +296,7 @@ def run(args):
                 status=args.status,
                 max_results=args.max_results,
                 reference_labels=labels,
+                registry=registry,
                 **traversal(args),
             )
         elif args.graph_action in {"dispersion", "consolidation"}:
@@ -350,7 +360,9 @@ def export_graph(args, graph, protected):
             )
         ]
         if any(path.resolve() in protected for path in paths):
-            raise QanError("CSV output paths must not overwrite graph input or labels")
+            raise QanError(
+                "CSV output paths must not overwrite graph input, labels or registry"
+            )
         buffers = [StringIO(newline="") for _ in range(3)]
         write_csv_tables(graph, *buffers, aggregated=args.aggregate)
         metadata = document(graph, aggregated=args.aggregate)["metadata"]

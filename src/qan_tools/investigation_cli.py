@@ -8,11 +8,13 @@ from qan_tools.core.cache import Cache
 from qan_tools.core.client import Client
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
+from qan_tools.core.parsing import address
 from qan_tools.graph_io import read_json
+from qan_tools.registry import load_registry, read_labels
 
 
 def register(commands):
-    from qan_tools.cli import rpc_arguments
+    from qan_tools.cli import registry_argument, rpc_arguments
 
     command = commands.add_parser(
         "investigate",
@@ -42,6 +44,7 @@ def register(commands):
         "--record", help="save the unfiltered live dataset for offline use"
     )
     command.add_argument("--labels", help="local address-keyed analyst labels JSON")
+    registry_argument(command)
     command.add_argument(
         "--abi", help="local Solidity JSON ABI for the investigated address"
     )
@@ -63,7 +66,7 @@ def register(commands):
 def run(args):
     from qan_tools.cli import _atomic_write
 
-    value = investigation.address(args.address)
+    value = address(args.address)
     limits = investigation.Limits(
         **{key: getattr(args, key) for key in vars(investigation.Limits())}
     )
@@ -74,7 +77,9 @@ def run(args):
     if not args.input and (args.from_block is None) != (args.to_block is None):
         raise QanError("Use both --from-block and --to-block for an explicit scan")
     protected = {
-        Path(path).resolve() for path in (args.input, args.labels, args.abi) if path
+        Path(path).resolve()
+        for path in (args.input, args.labels, args.registry, args.abi)
+        if path
     }
     if not args.input:
         protected.add(Path(args.cache).resolve())
@@ -91,7 +96,8 @@ def run(args):
         protected.add(current)
     if args.record == "-":
         raise QanError("--record requires a file path")
-    labels = read_json(args.labels) if args.labels else None
+    labels = read_labels(args.labels) if args.labels else None
+    registry = load_registry(args.registry) if args.registry else None
     abi = read_json(args.abi, allow_array=True) if args.abi else None
     if args.input:
         dataset = investigation.read_dataset(args.input)
@@ -126,7 +132,7 @@ def run(args):
                 args.record, lambda stream: investigation.write_json(dataset, stream)
             )
     result = investigation.investigate(
-        dataset, value, labels=labels, abi=abi, limits=limits
+        dataset, value, labels=labels, registry=registry, abi=abi, limits=limits
     )
     format_name = args.format or (
         "json" if Path(args.output).suffix.lower() == ".json" else "html"

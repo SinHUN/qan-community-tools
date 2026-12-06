@@ -191,6 +191,7 @@ Progress goes to stderr. JSON supports `--output -`; CSV stdout also requires
 | [Transaction export schema](docs/export-schema.md) | CSV/JSON fields, exact amounts and coverage metadata |
 | [Wallet activity](docs/wallet.md) | Report fields and counting rules |
 | [Address investigation](docs/investigation.md) | Live and offline reports, state, receipt logs and ABI decoding |
+| [Address label registry](docs/registry.md) | Chain-scoped labels, provenance and local import/export |
 | [Transaction graphs and analysis](docs/graph.md) | Tracing, relationships, dispersion, consolidation, exposure and graph formats |
 | [Transaction patterns](docs/patterns.md) | Detection methods, parameters and coverage requirements |
 | [Local HTML graphs](docs/html.md) | Viewer controls, selection and filtering |

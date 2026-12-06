@@ -24,9 +24,11 @@ qan-tools investigate --address 0xdb9eb226f658f39a8a998e278f195ea5780fe228 --inp
 
 `--input` accepts a transaction export, graph JSON or a dataset saved with
 `--record`. The available rows define the analysis. Keep an unfiltered recording
-to retain surrounding transactions for multiple hops. Labels supplied through
-`--labels` are analyst annotations in the graph and JSON. Increase
-`--max-nodes`, `--max-edges`, `--max-paths` or `--max-states` to investigate more
+to retain surrounding transactions for multiple hops. Use `--registry` for
+chain-scoped labels or `--labels` for legacy analyst annotations. See the
+[address label registry guide](registry.md).
+
+Increase `--max-nodes`, `--max-edges`, `--max-paths` or `--max-states` to investigate more
 relationships. Use `--max-depth` to set the number of hops.
 
 ## Read the report

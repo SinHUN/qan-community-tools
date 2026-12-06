@@ -1,5 +1,9 @@
 # Export schema version 1
 
+When exported addresses match the [address label registry](registry.md),
+metadata includes an `address_labels` index keyed by full normalized address.
+CSV keeps the same transaction columns and carries the index in its JSON sidecar.
+
 JSON has two top-level keys, `metadata` and `transactions`. CSV has a header and
 one row per matching top-level transaction. It uses UTF-8, comma delimiters and
 standard CSV quoting. JSON nulls become empty CSV cells; an actual empty string

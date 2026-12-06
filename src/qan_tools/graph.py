@@ -11,6 +11,7 @@ import networkx as nx
 from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, hash_value, integer, native_value
+from qan_tools.registry import analyst_labels, resolve
 from qan_tools.transactions import ExportResult
 
 ASSET = "native:1121"
@@ -191,7 +192,14 @@ class TransactionGraph:
 
 
 def build(
-    result: ExportResult, *, labels=None, max_nodes=100_000, max_transactions=200_000
+    result: ExportResult,
+    *,
+    labels=None,
+    registry=None,
+    include_addresses=(),
+    max_nodes=100_000,
+    max_transactions=200_000,
+    _recorded_nodes=None,
 ):
     """Build from the existing exporter result without fetching additional data."""
     max_nodes = positive(max_nodes, "max_nodes")
@@ -231,7 +239,12 @@ def build(
         or dataset.get("rate_limited")
     ):
         raise QanError("Complete collection metadata conflicts with recorded coverage")
-    records, positions, blocks, nodes = {}, {}, {}, {}
+    recorded_nodes = _recorded_nodes or {}
+    records, positions, blocks = {}, {}, {}
+    nodes = dict.fromkeys(map(address, include_addresses), "address")
+    nodes.update((value, node["kind"]) for value, node in recorded_nodes.items())
+    if len(nodes) > max_nodes:
+        raise QanError("Graph node limit exceeded by isolated input nodes")
     for raw in result.transactions:
         row = _record(raw, covered)
         key = row["transaction_hash"]
@@ -256,47 +269,22 @@ def build(
             )
         for value in (row["source"], row["target"]):
             if value is not None:
-                nodes.setdefault(
-                    value,
-                    {
-                        "address": value,
-                        "kind": "address",
-                        "label": "",
-                        "category": "",
-                        "label_source": "",
-                    },
-                )
+                nodes.setdefault(value, "address")
         if row["activity_type"] == "contract_creation":
-            nodes[row["target"]]["kind"] = "contract"
+            nodes[row["target"]] = "contract"
         if len(nodes) > max_nodes:
             raise QanError(
                 "Graph node limit exceeded; use a smaller source range or increase max_nodes"
             )
-    unmatched, normalized_labels = [], {}
-    if labels is not None and not isinstance(labels, dict):
-        raise QanError("Labels must be an address-keyed object")
-    for raw_address, annotation in (labels or {}).items():
-        value = address(raw_address)
-        if value in normalized_labels and normalized_labels[value] != annotation:
-            raise QanError("Conflicting annotations for the same normalized address")
-        normalized_labels[value] = annotation
-    for value, annotation in sorted(normalized_labels.items()):
-        if not isinstance(annotation, dict) or set(annotation) - {"label", "category"}:
-            raise QanError("Labels map addresses to label/category objects")
-        for text in annotation.values():
-            if not isinstance(text, str) or any(
-                (ord(char) < 32 and char not in "\t\n\r")
-                or 0xD800 <= ord(char) <= 0xDFFF
-                or ord(char) in {0xFFFE, 0xFFFF}
-                for char in text
-            ):
-                raise QanError(
-                    "Labels and categories must be plain text without control characters"
-                )
-        if value not in nodes:
-            unmatched.append(value)
-            continue
-        nodes[value].update(annotation, label_source="analyst")
+    labels = analyst_labels(labels)
+    annotations = resolve(
+        TESTNET.chain_id,
+        nodes,
+        registry=registry,
+        recorded=dataset.get("address_labels"),
+        labels=labels,
+        nodes=recorded_nodes,
+    )
     rows = tuple(sorted(records.values(), key=order))
     metadata = {
         "graph_schema_version": 1,
@@ -312,10 +300,22 @@ def build(
         "unresolved_transaction_hashes": [
             row["transaction_hash"] for row in rows if row["target"] is None
         ],
-        "unmatched_label_addresses": sorted(set(unmatched)),
+        "unmatched_label_addresses": sorted(labels.keys() - nodes.keys()),
     }
     return TransactionGraph(
-        metadata, tuple(nodes[value] for value in sorted(nodes)), rows
+        metadata,
+        tuple(
+            {
+                "address": value,
+                "kind": nodes[value],
+                "label": "",
+                "category": "",
+                "label_source": "",
+                **annotations.get(value, {}),
+            }
+            for value in sorted(nodes)
+        ),
+        rows,
     )
 
 

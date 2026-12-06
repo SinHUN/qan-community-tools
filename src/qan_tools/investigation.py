@@ -317,17 +317,6 @@ def _patterns(graph, direct, value, coverage, limits):
 
 
 def _focused_graph(graph, direct_rows, value, kind, limits):
-    if not any(node["address"] == value for node in graph.nodes):
-        subject = {
-            "address": value,
-            "kind": "address",
-            "label": "",
-            "category": "",
-            "label_source": "",
-        }
-        graph = TransactionGraph(
-            graph.metadata, (*graph.nodes, subject), graph.transactions
-        )
     traced = trace(
         graph,
         start_address=value,
@@ -382,15 +371,19 @@ def _focused_graph(graph, direct_rows, value, kind, limits):
     return document(view, aggregated=True) | {"focus": value, "paths": paths}
 
 
-def investigate(dataset, value, *, labels=None, abi=None, limits=None):
+def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=None):
     """Analyze a recorded graph/export dict or ExportResult. All analysis is offline."""
     value = address(value)
     limits = limits or Limits()
     if isinstance(dataset, ExportResult):
-        graph = build(dataset, labels=labels)
+        graph = build(
+            dataset, labels=labels, registry=registry, include_addresses=[value]
+        )
         raw_logs, raw_state = dataset.receipt_logs, None
     else:
-        graph = load_graph(dataset, labels=labels)
+        graph = load_graph(
+            dataset, labels=labels, registry=registry, include_addresses=[value]
+        )
         raw_logs, raw_state = dataset.get("receipt_logs"), dataset.get("address_state")
     rows = graph.transactions
     if raw_logs is not None and not isinstance(raw_logs, dict):
@@ -501,6 +494,15 @@ def investigate(dataset, value, *, labels=None, abi=None, limits=None):
         "relationships": _relationship_sections(direct, value),
         "patterns": _patterns(graph, direct, value, coverage, limits),
         "contract": contract,
+        "address_labels": {
+            node["address"]: {
+                key: item
+                for key, item in node.items()
+                if key not in ("address", "kind")
+            }
+            for node in graph.nodes
+            if node["label_source"]
+        },
         "graph": _focused_graph(
             graph, direct_rows, value, contract["address_type"], limits
         ),

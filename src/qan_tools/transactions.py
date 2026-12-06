@@ -15,6 +15,7 @@ from qan_tools.core.parsing import (
     parse_block,
     utc_timestamp,
 )
+from qan_tools.registry import resolve
 
 MAX_BLOCKS = 10_000
 FIELDS = (
@@ -83,6 +84,7 @@ def collect(
     resume=False,
     progress=None,
     include_receipt_logs=False,
+    registry=None,
 ):
     """Collect at most 10,000 blocks, inclusive; never print or exit.
 
@@ -333,6 +335,18 @@ def collect(
             "first_block_utc": first_scanned_utc,
             "last_block_utc": last_scanned_utc,
         }
+    annotations = resolve(
+        TESTNET.chain_id,
+        set(addresses)
+        | {
+            row[key]
+            for row in rows
+            for key in ("sender", "recipient", "contract_address")
+        },
+        registry=registry,
+    )
+    if annotations:
+        metadata["address_labels"] = annotations
     return ExportResult(rows, metadata, logs_by_hash)
 
 

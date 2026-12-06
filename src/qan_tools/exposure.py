@@ -6,6 +6,7 @@ from qan_tools.core.errors import QanError
 from qan_tools.core.parsing import address
 from qan_tools.flow import trace
 from qan_tools.graph import analysis_report, positive, statistics
+from qan_tools.registry import resolve
 
 
 def analyze(
@@ -24,6 +25,7 @@ def analyze(
     max_states=20_000,
     max_results=1000,
     reference_labels=None,
+    registry=None,
 ):
     references = sorted({address(value) for value in references})
     if not references:
@@ -37,16 +39,14 @@ def analyze(
     if len(references) > node_limit:
         raise QanError("Reference set exceeds the address budget")
     nodes = {node["address"]: node for node in graph.nodes}
-    if reference_labels is not None and not isinstance(reference_labels, dict):
-        raise QanError("Reference labels must be an address-keyed object")
-    labels = {address(key): value for key, value in (reference_labels or {}).items()}
-    for annotation in labels.values():
-        if not isinstance(annotation, dict) or any(
-            not isinstance(value, str) for value in annotation.values()
-        ):
-            raise QanError(
-                "Reference labels must contain plain-text label/category objects"
-            )
+    labels = resolve(
+        graph.metadata["chain_id"],
+        references,
+        registry=registry,
+        labels=reference_labels,
+        recorded=graph.metadata["dataset"].get("address_labels"),
+        nodes={value: nodes[value] for value in references if value in nodes},
+    )
     groups = defaultdict(list)
     related, active, reasons = {}, set(), set()
     count = 0
@@ -120,13 +120,12 @@ def analyze(
         )
     reference_data = []
     for value in references:
-        annotation = dict(nodes.get(value, {}))
-        annotation.update(labels.get(value, {}))
         reference_data.append(
             {
                 "address": value,
-                "label": annotation.get("label", ""),
-                "category": annotation.get("category", ""),
+                "label": "",
+                "category": "",
+                **labels.get(value, {}),
                 "selected_activity": value in nodes,
             }
         )

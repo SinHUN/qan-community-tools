@@ -10,7 +10,7 @@ import networkx as nx
 
 from qan_tools.core.errors import QanError
 from qan_tools.core.parsing import address
-from qan_tools.graph import TransactionGraph, build, positive
+from qan_tools.graph import build, positive
 from qan_tools.transactions import ExportResult
 
 
@@ -35,63 +35,56 @@ def _invalid_constant(value):
     raise ValueError(f"Invalid JSON constant: {value}")
 
 
-def read_graph(path, *, labels=None, max_nodes=100_000, max_transactions=200_000):
+def read_graph(
+    path, *, labels=None, registry=None, max_nodes=100_000, max_transactions=200_000
+):
     return load_graph(
         read_json(path),
         labels=labels,
+        registry=registry,
         max_nodes=max_nodes,
         max_transactions=max_transactions,
     )
 
 
-def load_graph(data, *, labels=None, max_nodes=100_000, max_transactions=200_000):
+def load_graph(
+    data,
+    *,
+    labels=None,
+    registry=None,
+    include_addresses=(),
+    max_nodes=100_000,
+    max_transactions=200_000,
+):
     """Build the existing graph from a decoded export or graph document."""
     if not isinstance(data, dict):
         raise QanError("Graph input must be an object")
     metadata, rows = data.get("metadata"), data.get("transactions")
     if not isinstance(metadata, dict) or not isinstance(rows, list):
         raise QanError("Input must contain metadata and transaction rows")
-    annotations = {}
     graph_input = metadata.get("graph_schema_version") == 1
     input_nodes = data.get("nodes", []) if graph_input else []
     if not isinstance(input_nodes, list):
         raise QanError("Graph nodes must be an array")
-    if graph_input:
-        known_nodes = {}
-        for node in input_nodes:
-            if not isinstance(node, dict):
-                raise QanError("Graph nodes must be objects")
-            value = address(node.get("address"))
-            if node.get("kind") not in {"address", "contract"}:
-                raise QanError("Graph node kind must be address or contract")
-            if value in known_nodes and known_nodes[value] != node:
-                raise QanError("Conflicting duplicate graph node")
-            known_nodes[value] = node
-            if node.get("label_source") == "analyst":
-                annotations[value] = {
-                    key: node[key] for key in ("label", "category") if key in node
-                }
-    if labels is not None:
-        if not isinstance(labels, dict):
-            raise QanError("Labels must be an address-keyed object")
-        normalized = {}
-        for value, annotation in labels.items():
-            if not isinstance(annotation, dict):
-                raise QanError("Labels must map addresses to label/category objects")
-            value = address(value)
-            if value in normalized and normalized[value] != annotation:
-                raise QanError(
-                    "Conflicting annotations for the same normalized address"
-                )
-            normalized[value] = annotation
-        for value, annotation in normalized.items():
-            annotations.setdefault(value, {}).update(annotation)
+    known_nodes = {}
+    for node in input_nodes:
+        if not isinstance(node, dict):
+            raise QanError("Graph nodes must be objects")
+        value = address(node.get("address"))
+        if node.get("kind") not in ("address", "contract"):
+            raise QanError("Graph node kind must be address or contract")
+        if value in known_nodes and known_nodes[value] != node:
+            raise QanError("Conflicting duplicate graph node")
+        known_nodes[value] = node
     dataset = metadata.get("dataset") if graph_input else metadata
     if not isinstance(dataset, dict):
         raise QanError("Graph input must contain original dataset coverage")
     graph = build(
         ExportResult(rows, dataset),
-        labels=annotations,
+        labels=labels,
+        registry=registry,
+        include_addresses=include_addresses,
+        _recorded_nodes=known_nodes,
         max_nodes=max_nodes,
         max_transactions=max_transactions,
     )
@@ -111,33 +104,6 @@ def load_graph(data, *, labels=None, max_nodes=100_000, max_transactions=200_000
         graph.metadata["source_truncated"] = bool(
             metadata.get("truncated") or metadata.get("source_truncated")
         )
-        known = {node["address"] for node in graph.nodes}
-        extra = []
-        for node in input_nodes:
-            value = address(node.get("address"))
-            if value not in known:
-                annotation = annotations.get(value, {})
-                extra.append(
-                    {
-                        "address": value,
-                        "kind": node["kind"],
-                        "label": annotation.get("label", ""),
-                        "category": annotation.get("category", ""),
-                        "label_source": "analyst" if annotation else "",
-                    }
-                )
-                known.add(value)
-                if len(known) > positive(max_nodes, "max_nodes"):
-                    raise QanError("Graph node limit exceeded by isolated input nodes")
-        for node in graph.nodes:
-            if known_nodes.get(node["address"], {}).get("kind") == "contract":
-                node["kind"] = "contract"
-        if extra:
-            nodes = tuple(
-                sorted((*graph.nodes, *extra), key=lambda node: node["address"])
-            )
-            graph.metadata["node_count"] = len(nodes)
-            graph = TransactionGraph(graph.metadata, nodes, graph.transactions)
     return graph
 
 
@@ -290,7 +256,14 @@ def write_csv_tables(
     write_table(
         graph.nodes,
         node_stream,
-        fields=("address", "kind", "label", "category", "label_source"),
+        fields=(
+            "address",
+            "kind",
+            "label",
+            "category",
+            "label_source",
+            "label_provenance",
+        ),
     )
     rows = (
         graph.aggregate()

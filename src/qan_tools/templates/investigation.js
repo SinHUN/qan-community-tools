@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const report = JSON.parse($("investigation-data").textContent);
 const { overview, activity, coverage, contract, metadata } = report;
+const addressLabels = report.address_labels || {};
 const tones = {
   teal: "#167865", navy: "#265878", gold: "#9c6019", red: "#a1383e", gray: "#718691",
 };
@@ -64,8 +65,13 @@ function reference(value, type, abbreviated = true) {
   if (!value) return text("—");
   const valid = type === "tx" ? /^0x[0-9a-f]{64}$/i : /^0x[0-9a-f]{40}$/i;
   const link = report.explorer_url && valid.test(value);
-  const node = element(link ? "a" : "code", abbreviated ? short(value) : value, abbreviated ? "id-link" : "identifier");
-  node.title = value;
+  const annotation = type === "address" ? addressLabels[value] : null;
+  const provenance = annotation?.label_provenance;
+  const display = abbreviated ? annotation?.label || short(value) : value;
+  const node = element(link ? "a" : "code", display, abbreviated ? "id-link" : "identifier");
+  node.title = [value, annotation?.label, annotation?.category, provenance?.source,
+    provenance && "Added " + provenance.added_date + " · Reviewed " + provenance.last_reviewed_date,
+    provenance?.notes].filter(Boolean).join("\n");
   if (link) {
     node.href = report.explorer_url + "/" + type + "/" + value;
     node.target = "_blank";
@@ -175,6 +181,15 @@ optionalField($("overview-details"), balance ? "Balance at block " + count(balan
 optionalField($("overview-details"), "XLINK validity", overview.xlink
   ? labels[overview.xlink.status] + (overview.xlink.expiry_utc ? " · " + at(overview.xlink.expiry_utc) : "")
   : null);
+const subjectLabel = addressLabels[overview.address];
+if (subjectLabel) {
+  const provenance = subjectLabel.label_provenance;
+  const fields = [["Label", subjectLabel.label], ["Category", subjectLabel.category],
+    ["Label source", provenance?.source || subjectLabel.label_source],
+    ["Added", provenance?.added_date], ["Last reviewed", provenance?.last_reviewed_date], ["Notes", provenance?.notes]];
+  $("overview-more").append(details("Address label", (body) =>
+    body.append(facts(fields.filter(([, value]) => value)))));
+}
 if (created) {
   field($("overview-details"), "Creator", reference(created.sender, "address"));
   field($("overview-details"), "Creation transaction", reference(created.transaction_hash, "tx"));
@@ -532,7 +547,6 @@ if (multiHop.length) $("graph-paths").append(details("Chronological paths · " +
       route.append(references(path.addresses, "address"), references(path.transaction_hashes, "tx"));
     }));
 }));
-
 let historyPage = 0, sortKey = "timestamp_utc", descending = true;
 const pageSize = 25;
 const historyOrder = new Map(report.transactions.map((row, index) => [row.transaction_hash, index]));
@@ -559,7 +573,8 @@ function renderHistory() {
   const query = $("tx-search").value.trim().toLowerCase(), direction = $("tx-direction").value.toLowerCase();
   const state = $("tx-status").value.toLowerCase(), filter = $("tx-value").value;
   const matching = report.transactions.filter((row) =>
-    (!query || [row.transaction_hash, row.sender, row.recipient, row.contract_address, row.selector].some((value) => value?.includes(query))) &&
+    (!query || [row.transaction_hash, row.sender, row.recipient, row.contract_address, row.selector,
+      addressLabels[row.sender]?.label, addressLabels[row.target]?.label].some((value) => value?.toLowerCase().includes(query))) &&
     (!direction || row.direction === direction) && (!state || (row.status || "unknown") === state) &&
     (!filter || (row.value_atomic === "0") === (filter === "zero")));
   const numeric = new Set(["value_atomic", "fee_atomic"]);

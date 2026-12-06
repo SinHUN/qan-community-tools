@@ -14,7 +14,7 @@ and ready-to-open HTML graphs.
 | Control | Behaviour |
 | --- | --- |
 | Background drag / mouse wheel | Pan / zoom; Fit graph resets the camera |
-| Search | Match a full/partial address or analyst label in the current view |
+| Search | Match a full/partial address or label in the current view |
 | Individual / aggregated | Switch between separate transaction edges and directed address-pair groups |
 | Minimum requested value | Exact native-decimal filtering, including failed requested amounts |
 | UTC bounds | Inclusive start and exclusive end, before aggregation |
@@ -24,7 +24,8 @@ and ready-to-open HTML graphs.
 | Selection | Full identifiers, exact values/fees, transaction references and QANscan links |
 | Dataset JSON | Save the original embedded dataset, independently of display filters |
 
-Analyst labels and categories are plain text. Contract squares are based on creation
+Labels and categories are plain text. Registry provenance appears in address
+details. Contract squares are based on creation
 receipt evidence; circles do not assert an externally owned account. Short graph
 labels retain full addresses in search, tooltips, details and downloaded data.
 Aggregated selection exposes individual transaction references. Failed values never

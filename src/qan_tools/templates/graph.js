@@ -293,8 +293,16 @@ function selectNode(id) {
   const dl = text("dl", "");
   body.append(dl);
   field(dl, "Address", id, data.viewer.address_url + id);
-  if (node.label) field(dl, "Analyst label", node.label);
-  if (node.category) field(dl, "Analyst category", node.category);
+  if (node.label) field(dl, "Label", node.label);
+  if (node.category) field(dl, "Category", node.category);
+  if (node.label_source) field(dl, "Label origin", node.label_source);
+  const provenance = node.label_provenance;
+  if (provenance) {
+    field(dl, "Source", provenance.source);
+    field(dl, "Added", provenance.added_date);
+    field(dl, "Last reviewed", provenance.last_reviewed_date);
+    if (provenance.notes) field(dl, "Notes", provenance.notes);
+  }
   field(dl, "Matching transactions", rows.length);
   field(
     dl,
