@@ -10,6 +10,76 @@
       "added_date": "2026-12-06",
       "last_reviewed_date": "2026-12-06",
       "notes": "Observed on 2026-12-06. The official faucet showed this address as the sender in an eth_estimateGas request for a 5 QANX transfer. The transfer attempt did not complete due to an RPC timeout."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0x9e60006e676780b106758ab1a46b8e5b8c847fc7",
+      "label": "Qbitmarket – Marketplace Primary Proxy",
+      "category": "NFT Marketplace",
+      "source": "https://qbitmarket.app/stats",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0xc1008aac6666a9667b6c4598956e58b9f06530a7",
+      "label": "Qbitmarket – Marketplace Secondary ERC721",
+      "category": "NFT Marketplace",
+      "source": "https://qbitmarket.app/stats",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0x57001aa020bc917cb69866ed41ed67ba15424228",
+      "label": "Qbitmarket – Marketplace Secondary ERC1155",
+      "category": "NFT Marketplace",
+      "source": "https://qbitmarket.app/stats",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0x09a6f4ff3fd3ffcb572933d9b79b8fd59f48df3a",
+      "label": "Qbitmarket – Marketplace V2 (Legacy)",
+      "category": "NFT Marketplace",
+      "source": "https://qbitmarket.app/stats",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0x0bdebc7f99f87e930cfb8e50495eddf42dcaac01",
+      "label": "Qbitmarket – Marketplace",
+      "category": "NFT Marketplace",
+      "source": "https://qbitmarket.app/stats",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0xaf0a76423688e2353def2a6b75e83dc79abbec0a",
+      "label": "Qbitmarket – Collection Factory",
+      "category": "NFT Marketplace",
+      "source": "https://qbitmarket.app/stats",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
+    },
+    {
+      "chain_id": 1121,
+      "address": "0xefc32a82642649bf3e50cf464e3f1fbfbc0b2a90",
+      "label": "Qbitmarket – Payment Token Factory",
+      "category": "NFT Marketplace",
+      "source": "https://qbitmarket.app/stats",
+      "added_date": "2026-12-06",
+      "last_reviewed_date": "2026-12-06",
+      "notes": "Application-published contract listing in Security, links & contracts / Official contracts. Qbitmarket is a non-commercial QAN TestNet demonstration application."
     }
   ]
 }
