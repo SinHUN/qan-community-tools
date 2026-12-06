@@ -4,11 +4,27 @@ import unittest
 
 from qan_tools.core.errors import QanError
 from qan_tools.graph import build, select
+from qan_tools.graph_io import document, load_graph
 from qan_tools.patterns import activity_change, circular, rapid, reactivation, windowed
 from tests.graph_helpers import A, B, C, D, dataset, tx
 
 
 class PatternTests(unittest.TestCase):
+    def test_omitted_source_rows_block_absence_inferences(self):
+        source = dataset([tx(1, A, B), tx(10, A, B)])
+        source.metadata["result_count"] = 3
+        graph = build(source)
+        with self.assertRaisesRegex(QanError, "complete, unfiltered"):
+            reactivation(graph, inactive_seconds=60, addresses=[A])
+
+    def test_round_tripped_block_selection_keeps_outgoing_coverage(self):
+        source = dataset([tx(1, A, B), tx(10, A, B), tx(11, A, B)])
+        source.metadata["result_count"] = 3
+        saved = document(select(build(source), from_block=2))
+        del saved["metadata"]["source_rows_omitted"]
+        report = reactivation(load_graph(saved), inactive_seconds=60, addresses=[A])
+        self.assertEqual(len(report["events"]), 1)
+
     def test_chronological_cycle_and_duplicate_prevention(self):
         graph = build(dataset([tx(1, A, B), tx(2, B, C), tx(3, C, A), tx(4, A, A)]))
         report = circular(graph, max_depth=3)

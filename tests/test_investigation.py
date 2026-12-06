@@ -12,6 +12,8 @@ from qan_tools.core.cache import Cache
 from qan_tools.core.client import Client
 from qan_tools.core.errors import QanError, RetryLaterError
 from qan_tools.core.parsing import native_value
+from qan_tools.graph import build
+from qan_tools.graph_io import document
 from qan_tools.investigation_contract import observe_state
 from tests.graph_helpers import A, B, C, D, dataset, tx
 from tests.helpers import FakeClient
@@ -408,3 +410,31 @@ class InvestigationTests(unittest.TestCase):
             self.assertEqual(
                 json.loads(output.read_text(encoding="utf-8"))["overview"]["address"], A
             )
+
+    def test_cli_preserves_truncated_graph_source_coverage(self):
+        source = document(build(dataset([tx(1)])))
+        source["metadata"]["truncated"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "graph.json"
+            path.write_text(json.dumps(source), encoding="utf-8")
+            with (
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("sys.stderr", new_callable=io.StringIO),
+            ):
+                code = main(
+                    [
+                        "investigate",
+                        "--input",
+                        str(path),
+                        "--address",
+                        A,
+                        "--output",
+                        "-",
+                        "--format",
+                        "json",
+                    ]
+                )
+        self.assertEqual(code, 2)
+        coverage = json.loads(stdout.getvalue())["coverage"]
+        self.assertTrue(coverage["complete_collection"])
+        self.assertTrue(coverage["source_truncated"])

@@ -294,6 +294,7 @@ def build(
         "asset_id": ASSET,
         "native_decimals": TESTNET.native_decimals,
         "dataset": dataset,
+        "source_rows_omitted": dataset.get("result_count", len(rows)) != len(rows),
         "node_count": len(nodes),
         "transaction_count": len(rows),
         "edge_count": sum(row["target"] is not None for row in rows),
@@ -316,6 +317,18 @@ def build(
             for value in sorted(nodes)
         ),
         rows,
+    )
+
+
+def selection_filters_rows(selection):
+    return bool(
+        selection.get("status", "any") != "any"
+        or selection.get("min_value_atomic") not in (0, "0", None)
+        or selection.get("exclude")
+        or any(
+            selection.get(key) is not None
+            for key in ("from_block", "to_block", "from_time", "to_time")
+        )
     )
 
 

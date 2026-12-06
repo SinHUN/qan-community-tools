@@ -145,16 +145,20 @@ def run(args):
     else:
         _atomic_write(args.output, lambda stream: write(result, stream))
     coverage = result["coverage"]
+    incomplete_source = coverage["source_truncated"] or coverage["source_rows_omitted"]
+    complete = coverage["complete_collection"] and not incomplete_source
     print(
         f"{len(result['transactions'])} address transactions; "
         f"{coverage['scanned_block_count']} scanned blocks; "
         + (
-            "complete collection"
-            if coverage["complete_collection"]
+            "incomplete source transactions"
+            if incomplete_source
+            else "complete collection"
+            if complete
             else "incomplete collection"
         ),
         file=sys.stderr,
     )
     if coverage["interrupted"]:
         return 130
-    return 0 if coverage["complete_collection"] else 2
+    return 0 if complete else 2

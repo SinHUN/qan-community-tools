@@ -334,6 +334,7 @@ def run(args):
         metadata["dataset"]["complete"]
         and metadata["search_complete"]
         and not metadata.get("source_truncated")
+        and not metadata.get("source_rows_omitted")
     )
     print(
         f"{'complete' if complete else 'INCOMPLETE'}: {metadata['analysis']}; {metadata['node_count']} addresses; {metadata['transaction_count']} transactions",
@@ -412,6 +413,7 @@ def export_graph(args, graph, protected):
         graph.metadata["dataset"]["complete"]
         and not graph.metadata.get("truncated")
         and not graph.metadata.get("source_truncated")
+        and not graph.metadata.get("source_rows_omitted")
     )
     print(
         f"{'complete' if complete else 'INCOMPLETE'}: {len(graph.nodes)} nodes; {len(graph.transactions)} transactions; {args.format}",

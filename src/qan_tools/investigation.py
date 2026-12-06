@@ -9,7 +9,14 @@ from qan_tools.core.errors import QanError
 from qan_tools.core.network import TESTNET
 from qan_tools.core.parsing import address, native_value, receipt_logs
 from qan_tools.flow import trace
-from qan_tools.graph import TransactionGraph, build, follows, positive, utc
+from qan_tools.graph import (
+    TransactionGraph,
+    build,
+    follows,
+    positive,
+    selection_filters_rows,
+    utc,
+)
 from qan_tools.graph_io import document, load_graph, read_json
 from qan_tools.investigation_contract import (
     contract_activity,
@@ -126,16 +133,7 @@ def _coverage(graph, source_count):
         isinstance(item, dict) for item in selections
     ):
         raise QanError("Graph selections must be objects in an array")
-    applied_selection = any(
-        item.get("status", "any") != "any"
-        or item.get("min_value_atomic") not in (0, "0", None)
-        or item.get("exclude")
-        or any(
-            item.get(key) is not None
-            for key in ("from_block", "to_block", "from_time", "to_time")
-        )
-        for item in selections
-    )
+    applied_selection = any(map(selection_filters_rows, selections))
     selected = bool(
         filters.get("addresses")
         or filters.get("direction", "any") != "any"
@@ -143,7 +141,7 @@ def _coverage(graph, source_count):
         or meta.get("analysis")
         or applied_selection
         or meta.get("source_truncated")
-        or source.get("result_count", source_count) != source_count
+        or meta.get("source_rows_omitted")
         or source.get("row_selection")
     )
     method = source.get("collection_method")
@@ -177,6 +175,8 @@ def _coverage(graph, source_count):
         "scanned_time_bounds": time_bounds,
         "interrupted": bool(source.get("interrupted")),
         "selected_transactions": selected,
+        "source_truncated": bool(meta.get("source_truncated") or meta.get("truncated")),
+        "source_rows_omitted": bool(meta.get("source_rows_omitted")),
         "source_transaction_count": source_count,
         "missing_receipts": source.get("missing_receipts", []),
         "invalid_receipt_log_transactions": source.get(
@@ -332,7 +332,7 @@ def _creator_history(graph, creation, value, limits):
     }
 
 
-def _patterns(graph, direct, value, coverage, limits):
+def _patterns(graph, direct, value, limits):
     window, max_results = limits.window_seconds, limits.max_results
     options = dict(window_seconds=window, max_results=max_results)
     reports = {
@@ -364,14 +364,6 @@ def _patterns(graph, direct, value, coverage, limits):
     }
     unavailable = {}
     try:
-        source = graph.metadata["dataset"]
-        if (
-            coverage["row_selection"]
-            or source.get("result_count", len(graph.transactions))
-            != len(graph.transactions)
-            or coverage["collection_method"] in ("targeted_blocks", "event_discovery")
-        ):
-            raise QanError("Recorded selection omits outgoing history")
         covered_senders(graph, [value])
     except QanError:
         unavailable = dict.fromkeys(
@@ -611,7 +603,7 @@ def investigate(dataset, value, *, labels=None, registry=None, abi=None, limits=
             ),
         },
         "relationships": _relationship_sections(direct, value),
-        "patterns": _patterns(graph, direct, value, coverage, limits),
+        "patterns": _patterns(graph, direct, value, limits),
         "contract": contract,
         "creator_history": creator,
         "address_labels": {

@@ -693,6 +693,10 @@ coverageStatus.append(element("span", fullBlockCoverage ? "Complete block covera
   fullBlockCoverage ? "pill" : "pill partial"));
 if (coverage.selected_transactions)
   coverageStatus.append(element("span", "Selected transaction subset", "pill scope"));
+if (coverage.source_truncated)
+  coverageStatus.append(element("span", "Source search truncated", "pill partial"));
+if (coverage.source_rows_omitted)
+  coverageStatus.append(element("span", "Source transaction count mismatch", "pill partial"));
 if (fullBlockCoverage && !coverage.complete_collection && !coverage.missing_receipts.length)
   coverageStatus.append(element("span", "Collection checks incomplete", "pill partial"));
 const logs = contract.receipt_log_coverage;

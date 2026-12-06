@@ -1,12 +1,11 @@
 """Self-contained HTML presentation for an address investigation document."""
 
-import json
 import re
 from html import escape
 from importlib.resources import files
 
 from qan_tools.core.network import TESTNET
-from qan_tools.graph_html import render_document
+from qan_tools.graph_html import render_document, script_json
 
 
 def render(report):
@@ -30,9 +29,6 @@ def render(report):
     data["explorer_url"] = (
         TESTNET.explorer_url if report["metadata"]["allow_explorer"] else None
     )
-    payload = json.dumps(data, ensure_ascii=True, allow_nan=False).replace(
-        "<", "\\u003c"
-    )
     viewer = render_document(
         graph,
         aggregated=True,
@@ -46,7 +42,7 @@ def render(report):
         "__REPORT_SCRIPT__": resources.joinpath("investigation.js").read_text(
             encoding="utf-8"
         ),
-        "__REPORT_DATA__": payload,
+        "__REPORT_DATA__": script_json(data),
         "__GRAPH_FRAME__": escape(viewer, quote=True),
     }
     template = resources.joinpath("investigation.html").read_text(encoding="utf-8")

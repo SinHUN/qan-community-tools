@@ -31,6 +31,9 @@ def covered_senders(graph, requested=None):
         or graph.metadata.get("analysis")
         or graph.metadata.get("truncated")
         or graph.metadata.get("source_truncated")
+        or graph.metadata.get("source_rows_omitted")
+        or dataset.get("row_selection")
+        or dataset.get("collection_method") in ("targeted_blocks", "event_discovery")
         or not isinstance(filters, dict)
         or filters.get("status", "any") != "any"
         or filters.get("direction", "any") not in {"any", "outgoing"}

@@ -9,6 +9,13 @@ from qan_tools.graph import positive
 from qan_tools.graph_io import document
 
 
+def script_json(data, *, sort_keys=False):
+    """Encode JSON for a script element without allowing markup to close it."""
+    return json.dumps(
+        data, sort_keys=sort_keys, ensure_ascii=True, allow_nan=False
+    ).replace("<", "\\u003c")
+
+
 def write_html(
     graph, stream, *, aggregated=False, max_nodes=2000, max_transactions=10000
 ):
@@ -37,17 +44,12 @@ def render_document(data, *, aggregated=False, focus=None, allow_explorer=None):
         "address_url": TESTNET.explorer_url + "/address/",
         "transaction_url": TESTNET.explorer_url + "/tx/",
     }
-    payload = json.dumps(
-        data, sort_keys=True, ensure_ascii=True, allow_nan=False
-    ).replace("<", "\\u003c")
-    template = (
-        files("qan_tools").joinpath("templates/graph.html").read_text(encoding="utf-8")
-    )
     resources = files("qan_tools").joinpath("templates")
+    template = resources.joinpath("graph.html").read_text(encoding="utf-8")
     template = template.replace(
         "__GRAPH_STYLE__", resources.joinpath("graph.css").read_text(encoding="utf-8")
     )
     template = template.replace(
         "__GRAPH_SCRIPT__", resources.joinpath("graph.js").read_text(encoding="utf-8")
     )
-    return template.replace("__GRAPH_DATA__", payload)
+    return template.replace("__GRAPH_DATA__", script_json(data, sort_keys=True))

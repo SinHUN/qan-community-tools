@@ -10,7 +10,7 @@ import networkx as nx
 
 from qan_tools.core.errors import QanError
 from qan_tools.core.parsing import address
-from qan_tools.graph import build, positive
+from qan_tools.graph import build, positive, selection_filters_rows
 from qan_tools.transactions import ExportResult
 
 
@@ -89,6 +89,11 @@ def load_graph(
         max_transactions=max_transactions,
     )
     if graph_input:
+        selections = metadata.get("selections", [])
+        if not isinstance(selections, list) or not all(
+            isinstance(selection, dict) for selection in selections
+        ):
+            raise QanError("Graph selections must be objects in an array")
         for key in (
             "selections",
             "analysis",
@@ -104,6 +109,14 @@ def load_graph(
         graph.metadata["source_truncated"] = bool(
             metadata.get("truncated") or metadata.get("source_truncated")
         )
+        # Older graph files can record a deliberate selection without this flag.
+        selected = metadata.get("analysis") or any(
+            map(selection_filters_rows, selections)
+        )
+        if "source_rows_omitted" in metadata or selected:
+            graph.metadata["source_rows_omitted"] = bool(
+                metadata.get("source_rows_omitted")
+            ) or metadata.get("transaction_count") != len(graph.transactions)
     return graph
 
 

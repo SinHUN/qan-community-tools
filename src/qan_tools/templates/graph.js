@@ -619,6 +619,8 @@ field(
 field(coverage, "Missing receipts", (dataset.missing_receipts || []).length);
 if (data.metadata.truncated || data.metadata.source_truncated)
   field(coverage, "Source selection", "Truncated search result");
+if (data.metadata.source_rows_omitted)
+  field(coverage, "Source transactions", "Recorded count mismatch");
 field(coverage, "Asset", data.metadata.asset_id);
 for (const id of [
   "mode",
